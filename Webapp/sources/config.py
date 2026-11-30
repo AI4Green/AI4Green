@@ -24,6 +24,9 @@ class BaseConfig(object):  # class to store configuration variables
     SERVER_NAME = os.getenv("SERVER_NAME", None)
     SECRET_KEY = os.getenv("SECRET_KEY", "change-me")
     WTF_CSRF_ENABLED = False
+    # JSON API request validation (@bp.input) errors are 400s with a `message`, as
+    # the services' own validation errors are (see blueprints/api/errors.py)
+    VALIDATION_ERROR_STATUS_CODE = 400
     LIVESERVER_TIMEOUT = 10
     MAX_CONTENT_LENGTH = 1024 * 1024 * 2
     UPLOAD_EXTENSIONS = [
