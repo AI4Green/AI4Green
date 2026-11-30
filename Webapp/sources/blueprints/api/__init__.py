@@ -9,10 +9,13 @@ from .sections import sections_api_bp
 from .template_instances import template_instances_api_bp
 from .templates import templates_api_bp
 from .users import users_api_bp
+from .utils import require_json_writes
 from .workups import workups_api_bp
 
 # Define the Master API Blueprint
 api = APIBlueprint("api_v1", __name__, url_prefix="/api")
+# runs for every nested blueprint too
+api.before_request(require_json_writes)
 
 api.register_blueprint(fields_api_bp)
 api.register_blueprint(input_types_api_bp)
