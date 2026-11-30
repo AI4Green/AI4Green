@@ -12,8 +12,9 @@ Security notes:
 - Only active reactions in workbooks the current user belongs to are searched.
   A workgroup or workbook the user can't see raises ReactionSearchScopeError,
   which the API turns into a 404 so it doesn't reveal what exists.
-- Input is validated here. Problems raise ReactionSearchValidationError (or
-  StructureSearchError) with a message that is safe to show to the user.
+- The request is checked by dto/requests/search.ReactionSearchSchema before it
+  gets here. A structure that can't be searched raises StructureSearchError,
+  with a message that is safe to show to the user.
 """
 
 import json
@@ -23,23 +24,17 @@ from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Set
 
 from sources import models, services
 from sources.auxiliary import get_workbooks, get_workgroups
+from sources.dto.requests.search import ROLES
 from sources.extensions import db
 from sources.models.reaction import ReactionType
 from sources.services.structure_search import StructureQuery
 from sqlalchemy import func, or_
 
-# The parts of a reaction a structure can be matched against
-ROLES = ("reactant", "reagent", "solvent", "product")
 MAX_RESULTS = 200
-MAX_TEXT_FILTER_LENGTH = 200
 DESCRIPTION_PREVIEW_LENGTH = 250
 # Longest novel compound primary key string, matching
 # services.novel_compound.reform_novel_compound_primary_key
 MAX_NOVEL_PRIMARY_KEY_LENGTH = 350
-
-
-class ReactionSearchValidationError(ValueError):
-    """The search request is invalid. The message is safe to show to the user."""
 
 
 class ReactionSearchScopeError(LookupError):
@@ -91,135 +86,42 @@ class ReactionSearchResults:
 # --- Reading the request ----------------------------------------------------
 
 
-def _read_text(value: Any, label: str) -> Optional[str]:
+def read_criteria(values: Dict[str, Any]) -> ReactionSearchCriteria:
     """
-    Reads an optional text filter.
+    Builds search criteria from the request, parsing the drawn structure.
 
     Args:
-        value: The value from the request.
-        label: The field's name for error messages.
-
-    Returns:
-        The stripped text, or None if it's empty.
-    """
-    if value is None:
-        return None
-    if not isinstance(value, str):
-        raise ReactionSearchValidationError(f"{label} must be text.")
-    value = value.strip()
-    if len(value) > MAX_TEXT_FILTER_LENGTH:
-        raise ReactionSearchValidationError(
-            f"{label} must be at most {MAX_TEXT_FILTER_LENGTH} characters."
-        )
-    return value or None
-
-
-def _read_date(value: Any, label: str) -> Optional[date]:
-    """
-    Reads an optional YYYY-MM-DD date.
-
-    Args:
-        value: The value from the request.
-        label: The field's name for error messages.
-
-    Returns:
-        The date, or None if it's empty.
-    """
-    if value in (None, ""):
-        return None
-    if not isinstance(value, str):
-        raise ReactionSearchValidationError(f"{label} must be a date.")
-    try:
-        return date.fromisoformat(value)
-    except ValueError:
-        raise ReactionSearchValidationError(f"{label} must be a date.") from None
-
-
-def _read_roles(value: Any) -> FrozenSet[str]:
-    """
-    Reads which parts of the reaction to match the structure against.
-
-    Args:
-        value: A list of role names, or None for all of them.
-
-    Returns:
-        The roles.
-    """
-    if value is None:
-        return frozenset(ROLES)
-    if not isinstance(value, list) or not all(role in ROLES for role in value):
-        raise ReactionSearchValidationError(
-            "Choose where to match the structure: reactants, reagents, solvents or products."
-        )
-    if not value:
-        raise ReactionSearchValidationError(
-            "Choose at least one place to match the structure."
-        )
-    return frozenset(value)
-
-
-def read_criteria(data: Dict[str, Any]) -> ReactionSearchCriteria:
-    """
-    Builds search criteria from the JSON request body.
-
-    Args:
-        data: The body: `workgroup`, `workbook`, `keyword`, `reagent`, `dateFrom`,
-            `dateTo` and `structure` (`{smiles, mode, roles}`), all optional.
+        values: Loaded with ReactionSearchSchema: `workgroup`, `workbook`,
+            `keyword`, `reagent`, `date_from`, `date_to` and `structure`
+            (`{smiles, mode, roles}`), all optional.
 
     Returns:
         The criteria.
 
     Raises:
-        ReactionSearchValidationError: If a field is invalid or nothing was searched for.
         StructureSearchError: If the drawn structure can't be searched.
     """
-    workgroup = _read_text(data.get("workgroup"), "Workgroup")
-    workbook = _read_text(data.get("workbook"), "Workbook")
-    if workbook and not workgroup:
-        raise ReactionSearchValidationError("Choose a workgroup to pick a workbook.")
-
-    date_from = _read_date(data.get("dateFrom"), "The start date")
-    date_to = _read_date(data.get("dateTo"), "The end date")
-    if date_from and date_to and date_from > date_to:
-        raise ReactionSearchValidationError(
-            "The start date must be on or before the end date."
-        )
-
     structure = None
     roles = frozenset(ROLES)
-    structure_data = data.get("structure")
-    if structure_data is not None:
-        if not isinstance(structure_data, dict):
-            raise ReactionSearchValidationError("The structure is invalid.")
-        mode = services.structure_search.read_mode(structure_data.get("mode"))
+    structure_values = values.get("structure")
+    if structure_values is not None:
+        mode = services.structure_search.read_mode(structure_values.get("mode"))
         structure = services.structure_search.build_query(
-            structure_data.get("smiles"), mode
+            structure_values.get("smiles"), mode
         )
-        roles = _read_roles(structure_data.get("roles"))
+        if structure_values.get("roles") is not None:
+            roles = frozenset(structure_values["roles"])
 
-    criteria = ReactionSearchCriteria(
-        workgroup=workgroup,
-        workbook=workbook,
-        keyword=_read_text(data.get("keyword"), "The keyword"),
-        reagent=_read_text(data.get("reagent"), "The reagent name"),
-        date_from=date_from,
-        date_to=date_to,
+    return ReactionSearchCriteria(
+        workgroup=values.get("workgroup"),
+        workbook=values.get("workbook"),
+        keyword=values.get("keyword"),
+        reagent=values.get("reagent"),
+        date_from=values.get("date_from"),
+        date_to=values.get("date_to"),
         structure=structure,
         roles=roles,
     )
-    if not any(
-        (
-            criteria.keyword,
-            criteria.reagent,
-            criteria.date_from,
-            criteria.date_to,
-            criteria.structure,
-        )
-    ):
-        raise ReactionSearchValidationError(
-            "Enter a keyword, reagent, date or structure to search for."
-        )
-    return criteria
 
 
 # --- Scope -------------------------------------------------------------------
