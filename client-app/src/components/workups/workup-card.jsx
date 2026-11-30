@@ -12,7 +12,12 @@ import {
   Text,
   useDisclosure,
 } from "@chakra-ui/react";
-import { useStepDefinitions, useWorkupSteps, useWorkupTemplates } from "api";
+import {
+  useStepDefinitions,
+  useWorkupProcedureText,
+  useWorkupSteps,
+  useWorkupTemplates,
+} from "api";
 import {
   EmptyState,
   ErrorMessage,
@@ -20,6 +25,7 @@ import {
   InvButton,
   underline,
 } from "components/inventory/ui";
+import { ProcedurePreview } from "components/procedure-text/procedure-preview";
 import { useBackendApi } from "contexts";
 import { useEffect, useMemo, useState } from "react";
 import { FaChevronDown, FaCopy, FaPlus, FaSave } from "react-icons/fa";
@@ -116,6 +122,7 @@ export const WorkupCard = ({ workgroup, workbook, reaction, category }) => {
   const steps = useWorkupSteps(reactionNames, category);
   const definitions = useStepDefinitions();
   const templates = useWorkupTemplates(workbookNames, category);
+  const text = useWorkupProcedureText(reactionNames, category);
   const templatesModal = useDisclosure();
   const saveModal = useDisclosure();
   const [isAdding, setIsAdding] = useState(false);
@@ -167,6 +174,7 @@ export const WorkupCard = ({ workgroup, workbook, reaction, category }) => {
         const added = await api.addStep(reactionNames, category, stepType);
         setAddedStepId(added.id);
         await steps.mutate();
+        text.mutate();
       } finally {
         setIsAdding(false);
       }
@@ -179,17 +187,21 @@ export const WorkupCard = ({ workgroup, workbook, reaction, category }) => {
       [ids[index], ids[target]] = [ids[target], ids[index]];
       const updated = await api.reorderSteps(reactionNames, category, ids);
       await steps.mutate(updated, { revalidate: false });
+      text.mutate();
     });
 
   const handleDelete = (step) =>
     run(async () => {
       await api.deleteStep(reactionNames, step.id);
       await steps.mutate();
+      text.mutate();
     });
 
-  // keeps the cached list in step with a saved step, without refetching
-  const handleSaved = (saved) =>
-    steps.mutate(
+  // keeps the cached list in step with a saved step, without refetching it,
+  // and rewrites the procedure text
+  const handleSaved = (saved) => {
+    text.mutate();
+    return steps.mutate(
       (current) =>
         current && {
           ...current,
@@ -199,10 +211,12 @@ export const WorkupCard = ({ workgroup, workbook, reaction, category }) => {
         },
       { revalidate: false },
     );
+  };
 
   const handleUseTemplate = async (template) => {
     const updated = await api.applyTemplate(reactionNames, template.id);
     await steps.mutate(updated, { revalidate: false });
+    text.mutate();
     setNotice(`Added the steps from "${template.name}"`);
   };
 
@@ -287,6 +301,16 @@ export const WorkupCard = ({ workgroup, workbook, reaction, category }) => {
             />
           ))}
         </Stack>
+      )}
+
+      {stepList.length > 0 && (
+        <ProcedurePreview
+          title={`${typeLabel.charAt(0).toUpperCase()}${typeLabel.slice(
+            1,
+          )} procedure`}
+          swr={text}
+          emptyMessage="Fill in the steps to see them written out."
+        />
       )}
 
       <TemplatesModal
