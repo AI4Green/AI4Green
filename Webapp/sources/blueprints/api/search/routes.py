@@ -12,17 +12,16 @@ Access:
 Errors are JSON (APIFlask) with a `message` the front end can show.
 """
 
+from typing import Any, Dict
+
 from apiflask import abort
 from flask import Response, jsonify
 from flask_login import login_required
 from sources import services
-from sources.services.reaction_search import (
-    ReactionSearchScopeError,
-    ReactionSearchValidationError,
-)
+from sources.dto.requests.search import ReactionSearchSchema
+from sources.services.reaction_search import ReactionSearchScopeError
 from sources.services.structure_search import StructureSearchError
 
-from ..utils import json_body
 from . import search_api_bp
 
 
@@ -35,7 +34,8 @@ def get_search_workgroups() -> Response:
 
 @search_api_bp.route("/reactions", methods=["POST"])
 @login_required
-def search_reactions() -> Response:
+@search_api_bp.input(ReactionSearchSchema)
+def search_reactions(json_data: Dict[str, Any]) -> Response:
     """
     Searches the user's reactions. The body may contain `workgroup`,
     `workbook`, `keyword`, `reagent`, `dateFrom`, `dateTo` (YYYY-MM-DD) and
@@ -44,11 +44,10 @@ def search_reactions() -> Response:
 
     Returns `{results: [...], truncated}`.
     """
-    data = json_body()
     try:
-        criteria = services.reaction_search.read_criteria(data)
+        criteria = services.reaction_search.read_criteria(json_data)
         results = services.reaction_search.search_reactions(criteria)
-    except (ReactionSearchValidationError, StructureSearchError) as error:
+    except StructureSearchError as error:
         abort(400, str(error))
     except ReactionSearchScopeError:
         abort(404)
