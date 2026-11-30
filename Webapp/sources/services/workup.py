@@ -18,7 +18,6 @@ from sources.services.workup_steps import (
     WorkupValidationError,
     material_summary,
     validate_materials,
-    validate_notes,
     validate_step_data,
     validate_temperature,
 )
@@ -45,44 +44,6 @@ def _record(
         field_name,
         change_details,
     )
-
-
-def parse_category(value: Any) -> models.WorkupCategory:
-    """
-    Reads a workup category from a request.
-
-    Args:
-        value: The submitted category.
-
-    Returns:
-        The category.
-
-    Raises:
-        WorkupValidationError: If it isn't a known category.
-    """
-    try:
-        return models.WorkupCategory(value)
-    except ValueError:
-        raise WorkupValidationError("Unknown workup category.")
-
-
-def parse_step_type(value: Any) -> models.WorkupStepType:
-    """
-    Reads a workup step type from a request.
-
-    Args:
-        value: The submitted step type.
-
-    Returns:
-        The step type.
-
-    Raises:
-        WorkupValidationError: If it isn't a known step type.
-    """
-    try:
-        return models.WorkupStepType(value)
-    except ValueError:
-        raise WorkupValidationError("Unknown step type.")
 
 
 # --- Steps --------------------------------------------------------------------
@@ -213,9 +174,9 @@ def _audit_values(
 def update_step(
     step: models.WorkupStep,
     data: Any,
-    notes: Any,
+    notes: str,
     temperature: Any = None,
-    materials: Any = None,
+    materials: Optional[List[Dict[str, Any]]] = None,
 ) -> models.WorkupStep:
     """
     Saves a step's settings, notes, temperature and materials, replacing what was
@@ -224,7 +185,7 @@ def update_step(
     Args:
         step: The step.
         data: The submitted settings (validated against the step type).
-        notes: The submitted notes.
+        notes: The notes, already checked and trimmed (StepSchema).
         temperature: The submitted temperature in °C, or None.
         materials: The submitted materials (see workup_steps.validate_materials).
 
@@ -235,7 +196,6 @@ def update_step(
         WorkupValidationError: If a value is invalid.
     """
     new_data = validate_step_data(step.step_type, data)
-    new_notes = validate_notes(notes)
     new_temperature = validate_temperature(step.step_type, temperature)
     new_materials = validate_materials(
         step.step_type, step.reaction.workbook, materials
@@ -244,13 +204,13 @@ def update_step(
     old = _audit_values(
         step.data or {}, step.notes or "", step.temperature, list(step.materials)
     )
-    new = _audit_values(new_data, new_notes, new_temperature, new_materials)
+    new = _audit_values(new_data, notes, new_temperature, new_materials)
     differences = services.reaction_editing_history.get_differences(old, new)
     if not differences:
         return step
 
     step.data = new_data
-    step.notes = new_notes
+    step.notes = notes
     step.temperature = new_temperature
     step.materials = new_materials
     db.session.commit()
@@ -268,7 +228,7 @@ def update_step(
 
 
 def reorder_steps(
-    reaction: models.Reaction, category: models.WorkupCategory, step_ids: Any
+    reaction: models.Reaction, category: models.WorkupCategory, step_ids: List[int]
 ) -> List[models.WorkupStep]:
     """
     Puts a category's steps in the given order.
@@ -286,11 +246,7 @@ def reorder_steps(
     """
     steps = list_steps(reaction, category)
     by_id = {step.id: step for step in steps}
-    if (
-        not isinstance(step_ids, list)
-        or len(step_ids) != len(by_id)
-        or set(step_ids) != set(by_id)
-    ):
+    if len(step_ids) != len(by_id) or set(step_ids) != set(by_id):
         raise WorkupValidationError("Send every step of this list, in the new order.")
 
     for position, step_id in enumerate(step_ids, start=1):
@@ -379,8 +335,8 @@ def get_template(workbook: models.WorkBook, template_id: int) -> models.WorkupTe
 def save_as_template(
     reaction: models.Reaction,
     category: models.WorkupCategory,
-    name: Any,
-    description: Any,
+    name: str,
+    description: str,
 ) -> models.WorkupTemplate:
     """
     Saves a reaction's steps (types and order only) as a workbook template.
@@ -388,22 +344,15 @@ def save_as_template(
     Args:
         reaction: The reaction.
         category: Workup or purification.
-        name: The template name.
-        description: The template description.
+        name: The template name, already checked (SaveTemplateSchema).
+        description: The template description, already checked.
 
     Returns:
         The new template.
 
     Raises:
-        WorkupValidationError: If the name is missing or there are no steps.
+        WorkupValidationError: If there are no steps.
     """
-    name = name.strip() if isinstance(name, str) else ""
-    if not name:
-        raise WorkupValidationError("A template needs a name.")
-    if len(name) > 200:
-        raise WorkupValidationError("Template names must be 200 characters or fewer.")
-    description = description.strip() if isinstance(description, str) else ""
-
     steps = list_steps(reaction, category)
     if not steps:
         raise WorkupValidationError("Add at least one step before saving a template.")

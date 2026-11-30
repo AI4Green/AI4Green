@@ -24,9 +24,7 @@ from sources.extensions import db
 from sources.models import WorkupMaterialFate, WorkupMaterialRole, WorkupStepType
 
 TEXT_MAX_LENGTH = 500
-NOTES_MAX_LENGTH = 5000
 MATERIAL_NAME_MAX_LENGTH = 200
-MAX_MATERIALS_PER_STEP = 30
 # the data key that repeated material slots are multiplied by
 REPEATS_KEY = "repeats"
 LOWEST_TEMPERATURE = -273.15
@@ -548,30 +546,6 @@ def validate_temperature(step_type: WorkupStepType, value: Any) -> Optional[Deci
     return Decimal(str(number)).quantize(Decimal("0.01"))
 
 
-def validate_notes(notes: Any) -> str:
-    """
-    Validates a step's free-text notes.
-
-    Args:
-        notes: The submitted notes.
-
-    Returns:
-        The trimmed notes.
-
-    Raises:
-        WorkupValidationError: If the notes aren't text or are too long.
-    """
-    if notes is None:
-        return ""
-    if not isinstance(notes, str):
-        raise WorkupValidationError("Notes must be text.")
-    if len(notes) > NOTES_MAX_LENGTH:
-        raise WorkupValidationError(
-            f"Notes must be {NOTES_MAX_LENGTH} characters or fewer."
-        )
-    return notes.strip()
-
-
 # --- Materials (WorkupStepMaterial) -------------------------------------------
 
 
@@ -823,7 +797,9 @@ def _clean_material(
 
 
 def validate_materials(
-    step_type: WorkupStepType, workbook: models.WorkBook, materials: Any
+    step_type: WorkupStepType,
+    workbook: models.WorkBook,
+    materials: Optional[List[Dict[str, Any]]],
 ) -> List[models.WorkupStepMaterial]:
     """
     Cleans a step's submitted materials against its slots.
@@ -838,7 +814,8 @@ def validate_materials(
         step_type: The step's type.
         workbook: The reaction's workbook, which limits the novel compounds and
             solvents that can be linked.
-        materials: The submitted materials, a list (None for none).
+        materials: The submitted materials, a list of JSON objects (checked by
+            dto/requests/workup.StepSchema), or None for none.
 
     Returns:
         New, unsaved WorkupStepMaterial rows.
@@ -848,19 +825,11 @@ def validate_materials(
     """
     if materials is None:
         return []
-    if not isinstance(materials, list):
-        raise WorkupValidationError("Materials must be a list.")
-    if len(materials) > MAX_MATERIALS_PER_STEP:
-        raise WorkupValidationError(
-            f"A step can have at most {MAX_MATERIALS_PER_STEP} materials."
-        )
 
     definition = STEP_DEFINITIONS[step_type]
     rows: List[models.WorkupStepMaterial] = []
     count_by_slot: Dict[str, int] = {}
     for material in materials:
-        if not isinstance(material, dict):
-            raise WorkupValidationError("Each material must be a JSON object.")
         slot = definition.slot(material.get("slot"))
         if slot is None:
             raise WorkupValidationError("This step doesn't have that material.")
