@@ -15,12 +15,21 @@ Access:
 Errors are JSON (APIFlask) with a `message` the front end can show.
 """
 
-from typing import Dict, Tuple
+from typing import Any, Dict, Tuple
 
 from apiflask import abort
 from flask import Response, jsonify, request
 from flask_login import login_required
 from sources import models, services
+from sources.dto.requests.base import ApplyTemplateSchema
+from sources.dto.requests.workup import (
+    CategoryQuerySchema,
+    NewStepSchema,
+    OptionalCategoryQuerySchema,
+    SaveTemplateSchema,
+    StepOrderSchema,
+    StepSchema,
+)
 from sources.extensions import db
 from sources.services.inventory import InventoryValidationError
 from sources.services.workup import WorkupNotFoundError
@@ -32,7 +41,6 @@ from ..reaction_access import (
     member_reaction,
     member_workbook,
 )
-from ..utils import json_body
 from . import workups_api_bp
 
 LOCKED_MESSAGE = (
@@ -124,71 +132,86 @@ def get_step_definitions() -> Response:
 
 @workups_api_bp.route(REACTION_URL, methods=["GET"])
 @login_required
-def get_steps(workgroup_name: str, workbook_name: str, reaction_id: str) -> Response:
+@workups_api_bp.input(CategoryQuerySchema, location="query")
+def get_steps(
+    workgroup_name: str,
+    workbook_name: str,
+    reaction_id: str,
+    query_data: Dict[str, Any],
+) -> Response:
     """Gets a reaction's steps for one category (`?category=WORKUP|PURIFICATION`)."""
     reaction = member_reaction(workgroup_name, workbook_name, reaction_id)
-    category = services.workup.parse_category(request.args.get("category"))
-    return jsonify(_steps_response(reaction, category))
+    return jsonify(_steps_response(reaction, query_data["category"]))
 
 
 @workups_api_bp.route(f"{REACTION_URL}/procedure-text", methods=["GET"])
 @login_required
+@workups_api_bp.input(CategoryQuerySchema, location="query")
 def get_procedure_text(
-    workgroup_name: str, workbook_name: str, reaction_id: str
+    workgroup_name: str,
+    workbook_name: str,
+    reaction_id: str,
+    query_data: Dict[str, Any],
 ) -> Response:
     """
     Gets a category's steps written out as experimental procedure text
     (`?category=WORKUP|PURIFICATION`).
     """
     reaction = member_reaction(workgroup_name, workbook_name, reaction_id)
-    category = services.workup.parse_category(request.args.get("category"))
+    category = query_data["category"]
     steps = [step.to_dict() for step in services.workup.list_steps(reaction, category)]
     return jsonify({"text": services.procedure_text.workup_text(steps, category.value)})
 
 
 @workups_api_bp.route(f"{REACTION_URL}/steps", methods=["POST"])
 @login_required
-def add_step(workgroup_name: str, workbook_name: str, reaction_id: str) -> Response:
+@workups_api_bp.input(NewStepSchema)
+def add_step(
+    workgroup_name: str, workbook_name: str, reaction_id: str, json_data: Dict[str, Any]
+) -> Response:
     """Adds an empty step (`{"category": ..., "stepType": ...}`) to the end."""
     reaction = _editable_reaction(workgroup_name, workbook_name, reaction_id)
-    data = json_body()
-    category = services.workup.parse_category(data.get("category"))
-    step_type = services.workup.parse_step_type(data.get("stepType"))
-    step = services.workup.add_step(reaction, category, step_type)
+    step = services.workup.add_step(
+        reaction, json_data["category"], json_data["step_type"]
+    )
     return jsonify(step.to_dict()), 201
 
 
 @workups_api_bp.route(f"{REACTION_URL}/steps/order", methods=["PUT"])
 @login_required
+@workups_api_bp.input(StepOrderSchema)
 def reorder_steps(
-    workgroup_name: str, workbook_name: str, reaction_id: str
+    workgroup_name: str, workbook_name: str, reaction_id: str, json_data: Dict[str, Any]
 ) -> Response:
     """Reorders a category's steps (`{"category": ..., "stepIds": [...]}`)."""
     reaction = _editable_reaction(workgroup_name, workbook_name, reaction_id)
-    data = json_body()
-    category = services.workup.parse_category(data.get("category"))
-    services.workup.reorder_steps(reaction, category, data.get("stepIds"))
+    category = json_data["category"]
+    services.workup.reorder_steps(reaction, category, json_data["step_ids"])
     return jsonify(_steps_response(reaction, category))
 
 
 @workups_api_bp.route(f"{REACTION_URL}/steps/<int:step_id>", methods=["PUT"])
 @login_required
+@workups_api_bp.input(StepSchema)
 def update_step(
-    workgroup_name: str, workbook_name: str, reaction_id: str, step_id: int
+    workgroup_name: str,
+    workbook_name: str,
+    reaction_id: str,
+    step_id: int,
+    json_data: Dict[str, Any],
 ) -> Response:
     """
     Saves a step, replacing its values:
     `{"data": {...}, "notes": ..., "temperature": ..., "materials": [...]}`.
     """
     reaction = _editable_reaction(workgroup_name, workbook_name, reaction_id)
-    data = json_body()
     step = services.workup.get_step(reaction, step_id)
     step = services.workup.update_step(
         step,
-        data.get("data"),
-        data.get("notes"),
-        data.get("temperature"),
-        data.get("materials"),
+        json_data.get("data"),
+        json_data.get("notes", ""),
+        json_data.get("temperature"),
+        json_data.get("materials"),
     )
     return jsonify(step.to_dict())
 
@@ -210,14 +233,14 @@ def delete_step(
 
 @workups_api_bp.route(f"{REACTION_URL}/apply-template", methods=["POST"])
 @login_required
+@workups_api_bp.input(ApplyTemplateSchema)
 def apply_template(
-    workgroup_name: str, workbook_name: str, reaction_id: str
+    workgroup_name: str, workbook_name: str, reaction_id: str, json_data: Dict[str, Any]
 ) -> Response:
     """Appends empty copies of a workbook template's steps (`{"templateId": ...}`)."""
     reaction = _editable_reaction(workgroup_name, workbook_name, reaction_id)
-    data = json_body()
     try:
-        template_id = int(data.get("templateId"))
+        template_id = int(json_data.get("template_id"))
     except (TypeError, ValueError):
         raise WorkupNotFoundError()
     template = services.workup.get_template(reaction.workbook, template_id)
@@ -227,8 +250,9 @@ def apply_template(
 
 @workups_api_bp.route(f"{REACTION_URL}/templates", methods=["POST"])
 @login_required
+@workups_api_bp.input(SaveTemplateSchema)
 def save_as_template(
-    workgroup_name: str, workbook_name: str, reaction_id: str
+    workgroup_name: str, workbook_name: str, reaction_id: str, json_data: Dict[str, Any]
 ) -> Response:
     """
     Saves a category's step types and order as a workbook template
@@ -236,10 +260,11 @@ def save_as_template(
     save another member's workup as a template, since it copies no values.
     """
     reaction = member_reaction(workgroup_name, workbook_name, reaction_id)
-    data = json_body()
-    category = services.workup.parse_category(data.get("category"))
     template = services.workup.save_as_template(
-        reaction, category, data.get("name"), data.get("description")
+        reaction,
+        json_data["category"],
+        json_data["name"],
+        json_data.get("description", ""),
     )
     return jsonify(template.to_dict()), 201
 
@@ -285,14 +310,13 @@ def lookup_compound(workgroup_name: str, workbook_name: str) -> Response:
 
 @workups_api_bp.route(TEMPLATES_URL, methods=["GET"])
 @login_required
-def list_templates(workgroup_name: str, workbook_name: str) -> Response:
+@workups_api_bp.input(OptionalCategoryQuerySchema, location="query")
+def list_templates(
+    workgroup_name: str, workbook_name: str, query_data: Dict[str, Any]
+) -> Response:
     """Lists the workbook's workup templates (`?category=` to filter)."""
     workbook = member_workbook(workgroup_name, workbook_name)
-    category_value = request.args.get("category")
-    category = (
-        services.workup.parse_category(category_value) if category_value else None
-    )
-    templates = services.workup.list_templates(workbook, category)
+    templates = services.workup.list_templates(workbook, query_data.get("category"))
     return jsonify(
         [
             {
