@@ -7,3 +7,4 @@ export * from "./user";
 export * from "./inventory";
 export * from "./search";
 export * from "./workup";
+export * from "./method";

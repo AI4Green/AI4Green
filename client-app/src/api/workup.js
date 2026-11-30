@@ -46,6 +46,10 @@ export const workupFetchKeys = {
   templates: (workbookNames, category) =>
     `${templatesPath(workbookNames)}?category=${encodeURIComponent(category)}`,
   solvents: (workbookNames) => `${workbookPath(workbookNames)}/solvents`,
+  procedureText: (reactionNames, category) =>
+    `${reactionPath(
+      reactionNames,
+    )}/procedure-text?category=${encodeURIComponent(category)}`,
 };
 
 /**
@@ -174,4 +178,18 @@ export const useWorkupSolvents = (workbookNames) => {
   return useSWR(workupFetchKeys.solvents(workbookNames), apiFetcher, {
     revalidateOnFocus: false,
   });
+};
+
+/**
+ * Get a category's steps written out as procedure text: `{ text }`.
+ * @param {{ workgroup: string, workbook: string, reaction: string }} reactionNames
+ * @param {"WORKUP" | "PURIFICATION"} category
+ */
+export const useWorkupProcedureText = (reactionNames, category) => {
+  const { apiFetcher } = useBackendApi();
+  return useSWR(
+    workupFetchKeys.procedureText(reactionNames, category),
+    apiFetcher,
+    { revalidateOnFocus: false },
+  );
 };
