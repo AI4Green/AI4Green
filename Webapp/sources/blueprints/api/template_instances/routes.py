@@ -3,8 +3,9 @@ Template instances API (/api/template-instances): a COSHH template filled in for
 reaction or standalone. Reaction workups have their own routes under /api/workups.
 
 Access (see services.template_instances.can_view / can_edit): only the owner.
-Others get a 403. Writes accept JSON bodies only, except saving field values, which
-needs multipart for file uploads.
+Others get a 403. Writes accept JSON bodies only (loaded with the schemas in
+dto/requests/coshh.py), except saving field values, which needs multipart for file
+uploads. That's a PUT, which a cross-site HTML form can't send.
 """
 
 import io
@@ -14,8 +15,9 @@ from apiflask import abort
 from flask import Response, json, jsonify, request, send_file
 from flask_login import login_required
 from sources import db, models, services
+from sources.dto.requests.coshh import InstanceTypeQuerySchema, NewInstanceSchema
 
-from ..utils import json_body
+from ..utils import accepts_form_data
 from . import template_instances_api_bp
 
 NOT_OWNER_MESSAGE = "Only the owner can change this form."
@@ -60,15 +62,16 @@ def _reaction_from_names(data: Dict[str, Any]) -> models.Reaction:
     Gets the reaction named in a request, if the user is a member of its workbook.
 
     Args:
-        data: Request data with workgroupName, workbookName and reactionId.
+        data: Loaded with NewInstanceSchema: workgroup_name, workbook_name and
+            reaction_id.
 
     Returns:
         The reaction.
     """
     reaction = services.reaction.get_from_names(
-        str(data.get("workgroupName", "")),
-        str(data.get("workbookName", "")),
-        str(data.get("reactionId", "")),
+        data.get("workgroup_name", ""),
+        data.get("workbook_name", ""),
+        data.get("reaction_id", ""),
     )
     if reaction is None:
         abort(404)
@@ -77,28 +80,21 @@ def _reaction_from_names(data: Dict[str, Any]) -> models.Reaction:
 
 @template_instances_api_bp.route("/", methods=["POST"])
 @login_required
-def save_new_instance() -> Response:
+@template_instances_api_bp.input(NewInstanceSchema)
+def save_new_instance(json_data: Dict[str, Any]) -> Response:
     """Creates a COSHH form from a template, for a reaction or standalone."""
-    data: Dict[str, Any] = json_body()
-    template_type = data.get("templateType")
-    template_id = data.get("templateId")
-    origin = data.get("origin")
-
-    if template_type == "COSHH":
-        reaction = None
-        if origin == "reactionConstructor":
-            reaction = _reaction_from_names(data)
-            if not services.reaction.check_current_user_is_creator(reaction):
-                abort(404)
-        # todo: enforce no duplicates
-        new_instance = services.template_instances.add_new_coshh_instance(
-            template_id, reaction
-        )
-        if new_instance is None:
+    reaction = None
+    if json_data.get("origin") == "reactionConstructor":
+        reaction = _reaction_from_names(json_data)
+        if not services.reaction.check_current_user_is_creator(reaction):
             abort(404)
-        return jsonify(new_instance)
-
-    abort(400, "Unknown template type.")
+    # todo: enforce no duplicates
+    new_instance = services.template_instances.add_new_coshh_instance(
+        json_data["template_id"], reaction
+    )
+    if new_instance is None:
+        abort(404)
+    return jsonify(new_instance)
 
 
 @template_instances_api_bp.route("/<int:instance_id>", methods=["GET"])
@@ -113,6 +109,7 @@ def get_template_instance(instance_id: int) -> Response:
 
 @template_instances_api_bp.route("/<int:instance_id>", methods=["PUT"])
 @login_required
+@accepts_form_data
 def save_template_instance(instance_id: int) -> Response:
     """Saves field values (and file uploads) for an instance."""
     instance = _get_editable_instance(instance_id)
@@ -182,11 +179,7 @@ def download_instance_file(instance_id: int, file_uuid: str) -> Response:
 
 @template_instances_api_bp.route("/", methods=["GET"])
 @login_required
-def get_template_instances() -> Response:
+@template_instances_api_bp.input(InstanceTypeQuerySchema, location="query")
+def get_template_instances(query_data: Dict[str, Any]) -> Response:
     """Lists instances of one type (?instance_type=COSHH: the current user's forms)."""
-    instance_type = request.args.get("instance_type")
-
-    if instance_type == "COSHH":
-        return jsonify(services.template_instances.list_coshh_instances_as_dict())
-
-    abort(400, "Unknown instance type.")
+    return jsonify(services.template_instances.list_coshh_instances_as_dict())

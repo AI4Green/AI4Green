@@ -5,18 +5,23 @@ routes under /api/workups.
 Access:
 - COSHH templates are managed by H&S admins (403 for anyone else). Any logged-in
   user can list them, to pick one for a COSHH form.
-- Writes only accept JSON bodies (see blueprints/api/utils.py).
+- Writes only accept JSON bodies (see blueprints/api/utils.py), loaded with the
+  schemas in dto/requests/coshh.py.
 """
 
 from typing import Any, Dict
 
 from apiflask import abort
-from flask import Response, jsonify, request
+from flask import Response, jsonify
 from flask_login import login_required
 from sources import models, services
+from sources.dto.requests.coshh import (
+    NewTemplateSchema,
+    TemplateSchema,
+    TemplateTypeQuerySchema,
+)
 from sources.extensions import db
 
-from ..utils import json_body
 from . import templates_api_bp
 
 
@@ -40,11 +45,10 @@ def _get_template(template_id: int) -> models.Template:
 
 @templates_api_bp.route("/", methods=["GET"])
 @login_required
-def get_templates() -> Response:
-    """Lists templates of one type (?template_type=COSHH)."""
-    if request.args.get("template_type") == "COSHH":
-        return jsonify(services.templates.list_coshh_templates_as_dict())
-    abort(400, "Unknown template type.")
+@templates_api_bp.input(TemplateTypeQuerySchema, location="query")
+def get_templates(query_data: Dict[str, Any]) -> Response:
+    """Lists templates of one type (?template_type=COSHH, the only type so far)."""
+    return jsonify(services.templates.list_coshh_templates_as_dict())
 
 
 @templates_api_bp.route("/<int:template_id>", methods=["GET"])
@@ -56,38 +60,28 @@ def get_template(template_id: int) -> Response:
 
 @templates_api_bp.route("/", methods=["POST"])
 @login_required
-def create_new_template() -> Response:
-    """Creates an empty template of the given type."""
-    data: Dict[str, Any] = json_body()
-    name = (data.get("name") or "").strip()
-    description = data.get("description") or ""
-    template_type = data.get("templateType")
-
-    if not name:
-        abort(400, "A template needs a name.")
-
-    if template_type == "COSHH":
-        if not services.templates.is_hs_admin():
-            abort(403, "Only H&S admins can create COSHH templates.")
-        return jsonify(services.templates.create_new_coshh_template(name, description))
-
-    abort(400, "Unknown template type.")
+@templates_api_bp.input(NewTemplateSchema)
+def create_new_template(json_data: Dict[str, Any]) -> Response:
+    """Creates an empty template of the given type (only COSHH so far)."""
+    if not services.templates.is_hs_admin():
+        abort(403, "Only H&S admins can create COSHH templates.")
+    return jsonify(
+        services.templates.create_new_coshh_template(
+            json_data["name"], json_data.get("description", "")
+        )
+    )
 
 
 @templates_api_bp.route("/<int:template_id>", methods=["PUT"])
 @login_required
-def edit_template(template_id: int) -> Response:
+@templates_api_bp.input(TemplateSchema)
+def edit_template(template_id: int, json_data: Dict[str, Any]) -> Response:
     """Renames a template or changes its description."""
     template = _get_template(template_id)
     if not services.templates.can_manage(template):
         abort(403)
-    data: Dict[str, Any] = json_body()
-
-    name = (data.get("name") or "").strip()
-    if not name:
-        abort(400, "A template needs a name.")
-    template.name = name
-    template.description = data.get("description") or ""
+    template.name = json_data["name"]
+    template.description = json_data.get("description", "")
     db.session.commit()
     return jsonify(template.to_dict())
 
