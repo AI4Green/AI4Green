@@ -9,7 +9,8 @@ Access (see blueprints/api/reaction_access.py):
 - Workbook members can read a reaction's method. Anyone else gets a 404.
 - Only the reaction's creator can change it, and only until the reaction is locked
   (403 otherwise).
-- Writes only accept JSON bodies (see blueprints/api/utils.py).
+- Writes only accept JSON bodies (see blueprints/api/utils.py), loaded with the
+  schemas in dto/requests/method.py.
 
 Every write returns the whole method, as the GET does, so the card can show the
 saved values. Errors are JSON (APIFlask) with a `message` the front end can show.
@@ -20,11 +21,16 @@ from typing import Any, Dict, Tuple
 from flask import Response, jsonify
 from flask_login import login_required
 from sources import models, services
+from sources.dto.requests.method import (
+    AdditionOrderSchema,
+    AdditionSchema,
+    NewAdditionSchema,
+    SetupConditionsSchema,
+)
 from sources.extensions import db
 from sources.services.reaction_method import MethodNotFoundError, MethodValidationError
 
 from ..reaction_access import can_edit, editable_reaction, member_reaction
-from ..utils import json_body
 from . import methods_api_bp
 
 LOCKED_MESSAGE = (
@@ -129,54 +135,62 @@ def get_procedure_text(
 
 @methods_api_bp.route(f"{REACTION_URL}/setup", methods=["PUT"])
 @login_required
-def update_setup(workgroup_name: str, workbook_name: str, reaction_id: str) -> Response:
+@methods_api_bp.input(SetupConditionsSchema)
+def update_setup(
+    workgroup_name: str, workbook_name: str, reaction_id: str, json_data: Dict[str, Any]
+) -> Response:
     """
     Saves the setup and conditions (`{"setup": {...}, "conditions": {...}}`). Only
     the keys sent are changed.
     """
     reaction = _editable_reaction(workgroup_name, workbook_name, reaction_id)
-    data = json_body()
     services.reaction_method.update_setup_conditions(
-        reaction, data.get("setup"), data.get("conditions")
+        reaction, json_data.get("setup"), json_data.get("conditions")
     )
     return jsonify(method_response(reaction))
 
 
 @methods_api_bp.route(f"{REACTION_URL}/additions", methods=["POST"])
 @login_required
-def add_addition(workgroup_name: str, workbook_name: str, reaction_id: str) -> Response:
+@methods_api_bp.input(NewAdditionSchema)
+def add_addition(
+    workgroup_name: str, workbook_name: str, reaction_id: str, json_data: Dict[str, Any]
+) -> Response:
     """
     Adds an addition of reaction table components to the end
     (`{"components": [{"role": ..., "key": ...}]}`).
     """
     reaction = _editable_reaction(workgroup_name, workbook_name, reaction_id)
-    data = json_body()
-    services.reaction_method.add_addition(reaction, data.get("components"))
+    services.reaction_method.add_addition(reaction, json_data["components"])
     return jsonify(method_response(reaction)), 201
 
 
 @methods_api_bp.route(f"{REACTION_URL}/additions/order", methods=["PUT"])
 @login_required
+@methods_api_bp.input(AdditionOrderSchema)
 def reorder_additions(
-    workgroup_name: str, workbook_name: str, reaction_id: str
+    workgroup_name: str, workbook_name: str, reaction_id: str, json_data: Dict[str, Any]
 ) -> Response:
     """Reorders the additions (`{"additionIds": [...]}`)."""
     reaction = _editable_reaction(workgroup_name, workbook_name, reaction_id)
-    data = json_body()
-    services.reaction_method.reorder_additions(reaction, data.get("additionIds"))
+    services.reaction_method.reorder_additions(reaction, json_data["addition_ids"])
     return jsonify(method_response(reaction))
 
 
 @methods_api_bp.route(f"{REACTION_URL}/additions/<int:addition_id>", methods=["PUT"])
 @login_required
+@methods_api_bp.input(AdditionSchema)
 def update_addition(
-    workgroup_name: str, workbook_name: str, reaction_id: str, addition_id: int
+    workgroup_name: str,
+    workbook_name: str,
+    reaction_id: str,
+    addition_id: int,
+    json_data: Dict[str, Any],
 ) -> Response:
     """Saves an addition. Only the keys sent are changed."""
     reaction = _editable_reaction(workgroup_name, workbook_name, reaction_id)
-    data = json_body()
     addition = services.reaction_method.get_addition(reaction, addition_id)
-    services.reaction_method.update_addition(addition, data)
+    services.reaction_method.update_addition(addition, json_data)
     return jsonify(method_response(reaction))
 
 

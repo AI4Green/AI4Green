@@ -12,14 +12,17 @@ Access:
 - Only a template's creator can delete it (403 otherwise).
 """
 
+from typing import Any, Dict
+
 from apiflask import abort
 from flask import Response, jsonify
 from flask_login import login_required
 from sources import services
+from sources.dto.requests.base import ApplyTemplateSchema
+from sources.dto.requests.method import SaveTemplateSchema
 from sources.services.reaction_method import MethodNotFoundError
 
 from ..reaction_access import member_reaction, member_workbook
-from ..utils import json_body
 from . import methods_api_bp
 from .routes import REACTION_URL, _editable_reaction, method_response
 
@@ -46,25 +49,26 @@ def list_templates(workgroup_name: str, workbook_name: str) -> Response:
 
 @methods_api_bp.route(f"{REACTION_URL}/templates", methods=["POST"])
 @login_required
+@methods_api_bp.input(SaveTemplateSchema)
 def save_as_template(
-    workgroup_name: str, workbook_name: str, reaction_id: str
+    workgroup_name: str, workbook_name: str, reaction_id: str, json_data: Dict[str, Any]
 ) -> Response:
     """
     Saves the reaction's method as a workbook template
     (`{"name": ..., "description": ...}`).
     """
     reaction = member_reaction(workgroup_name, workbook_name, reaction_id)
-    data = json_body()
     template = services.reaction_method_templates.save_as_template(
-        reaction, data.get("name"), data.get("description")
+        reaction, json_data["name"], json_data.get("description", "")
     )
     return jsonify(template.to_dict()), 201
 
 
 @methods_api_bp.route(f"{REACTION_URL}/apply-template", methods=["POST"])
 @login_required
+@methods_api_bp.input(ApplyTemplateSchema)
 def apply_template(
-    workgroup_name: str, workbook_name: str, reaction_id: str
+    workgroup_name: str, workbook_name: str, reaction_id: str, json_data: Dict[str, Any]
 ) -> Response:
     """
     Replaces the reaction's method with a workbook template's
@@ -72,9 +76,8 @@ def apply_template(
     reaction table doesn't have.
     """
     reaction = _editable_reaction(workgroup_name, workbook_name, reaction_id)
-    data = json_body()
     try:
-        template_id = int(data.get("templateId"))
+        template_id = int(json_data.get("template_id"))
     except (TypeError, ValueError):
         raise MethodNotFoundError()
     template = services.reaction_method_templates.get_template(
