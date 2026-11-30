@@ -3,6 +3,7 @@ import {
   // getCommentsApi,
   getFieldsApi,
   getInventoryApi,
+  getMethodApi,
   // getLiteratureReviewsApi,
   // getNotesApi,
   // getPlansApi,
@@ -81,6 +82,7 @@ export const BackendApiProvider = ({ children }) => {
       inventory: getInventoryApi(baseContext),
       search: getSearchApi(baseContext),
       workups: getWorkupApi(baseContext),
+      methods: getMethodApi(baseContext),
     }),
     [baseContext],
   );
