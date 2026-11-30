@@ -3,35 +3,33 @@ Sections API (/api/sections): the sections and fields of a COSHH template, edite
 the template builder canvas.
 
 Access: the user must be allowed to manage the section's template
-(services.templates.can_manage). Writes only accept JSON bodies.
+(services.templates.can_manage). Writes only accept JSON bodies, loaded with the
+schemas in dto/requests/coshh.py.
 """
 
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from apiflask import abort
 from flask import Response, jsonify
 from flask_login import current_user, login_required
 from sources import db, models, services
+from sources.dto.requests.coshh import FieldSchema, NewSectionSchema, SectionsSchema
 from sources.services.sections import SectionInUseError
 
-from ..utils import json_body
 from . import sections_api_bp
 
 
-def _get_manageable_template(template_id: Any) -> models.Template:
+def _get_manageable_template(template_id: int) -> models.Template:
     """
     Gets a template the current user may change.
 
     Args:
-        template_id: The template id from the request.
+        template_id: The template id.
 
     Returns:
         The template.
     """
-    try:
-        template = db.session.get(models.Template, int(template_id))
-    except (TypeError, ValueError):
-        abort(400, "templateId is required.")
+    template = db.session.get(models.Template, template_id)
     if template is None or not services.templates.can_view(template):
         abort(404)
     if not services.templates.can_manage(template):
@@ -71,14 +69,14 @@ def get_sections() -> Response:
 
 @sections_api_bp.route("/", methods=["POST"])
 @login_required
-def save_new_section() -> Response:
+@sections_api_bp.input(NewSectionSchema)
+def save_new_section(json_data: Dict[str, Any]) -> Response:
     """Adds a section to a template."""
-    data: Dict[str, Any] = json_body()
-    template = _get_manageable_template(data.get("templateId"))
+    template = _get_manageable_template(json_data["template_id"])
 
     section = services.sections.create_section(
-        name=data.get("name") or "New Section",
-        sort_order=data.get("sortOrder"),
+        name=json_data.get("name") or "New Section",
+        sort_order=json_data.get("sort_order"),
         template=template,
     )
     return jsonify(section.to_dict())
@@ -86,15 +84,13 @@ def save_new_section() -> Response:
 
 @sections_api_bp.route("/", methods=["PUT"])
 @login_required
-def update_section() -> Response:
+@sections_api_bp.input(SectionsSchema)
+def update_section(json_data: Dict[str, Any]) -> Response:
     """Renames and reorders a template's sections, creating any new ones."""
-    data: Dict[str, Any] = json_body()
-    template = _get_manageable_template(data.get("templateId"))
-    sections_data = data.get("sections", [])
-    if not isinstance(sections_data, list):
-        abort(400, "Send the sections as a list.")
-
-    updated = services.sections.update_template_sections(template, sections_data)
+    template = _get_manageable_template(json_data["template_id"])
+    updated = services.sections.update_template_sections(
+        template, json_data.get("sections", [])
+    )
     return jsonify({"sections": [s.to_dict() for s in updated]}), 200
 
 
@@ -116,15 +112,12 @@ def get_section_fields(section_id: int) -> Response:
 
 @sections_api_bp.route("/<int:section_id>/fields", methods=["POST"])
 @login_required
-def save_new_fields(section_id: int) -> Response:
+@sections_api_bp.input(FieldSchema(many=True))
+def save_new_fields(section_id: int, json_data: List[Dict[str, Any]]) -> Response:
     """Replaces a template section's fields with the submitted list."""
     section = _get_template_section(section_id)
-    fields = json_body(allow_list=True)
-    if not isinstance(fields, list):
-        abort(400, "Send the fields as a list.")
-
     try:
-        services.sections.save_fields(section, fields)
+        services.sections.save_fields(section, json_data)
     except SectionInUseError as error:
         abort(409, str(error))
     return jsonify({"message": "success"}), 201
