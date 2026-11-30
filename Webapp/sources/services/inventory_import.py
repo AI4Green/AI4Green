@@ -36,10 +36,16 @@ from typing import Any, Dict, List, Optional
 
 from flask import current_app
 from sources import models, services
-from sources.extensions import db
-from sources.services.inventory import (
+from sources.dto.requests.base import load_or_raise
+from sources.dto.requests.inventory import (
     ALLOWED_UNITS,
     CAS_PATTERN,
+    LocationSchema,
+    NewItemSchema,
+    NovelCompoundSchema,
+)
+from sources.extensions import db
+from sources.services.inventory import (
     Chemical,
     InventoryNotFoundError,
     InventoryValidationError,
@@ -349,7 +355,11 @@ def _resolve_location(
     if location is None:
         location = services.inventory.create_location(
             context.workgroup,
-            {"name": name, "description": cells.get("location_description")},
+            load_or_raise(
+                LocationSchema(),
+                {"name": name, "description": cells.get("location_description")},
+                InventoryValidationError,
+            ),
         )
         context.pending_location_id = location.id
     result.location = location.name
@@ -476,12 +486,17 @@ def _resolve_chemical(
             )
         chemical = services.inventory.create_novel_compound(
             context.workbook,
-            {
-                "name": name,
-                "cas": cas or None,
-                "smiles": smiles,
-                "hazardCodes": hazard_codes or None,
-            },
+            load_or_raise(
+                NovelCompoundSchema(),
+                {
+                    "workbookId": context.workbook.id,
+                    "name": name,
+                    "cas": cas or None,
+                    "smiles": smiles,
+                    "hazardCodes": hazard_codes or None,
+                },
+                InventoryValidationError,
+            ),
         )
         context.pending_compound_id = chemical.id
     elif hazard_codes and isinstance(chemical, models.Compound):
@@ -582,7 +597,10 @@ def _import_row(
             )
             return result
 
-        services.inventory.create_item(context.workgroup, item_data)
+        services.inventory.create_item(
+            context.workgroup,
+            load_or_raise(NewItemSchema(), item_data, InventoryValidationError),
+        )
         savepoint.commit()
         context.keep_pending()
         context.new_item_count += 1

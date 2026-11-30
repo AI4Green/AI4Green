@@ -21,17 +21,28 @@ from apiflask import abort
 from flask import Response, jsonify, request
 from flask_login import current_user, login_required
 from sources import models, services
+from sources.dto.requests.inventory import (
+    AdjustItemSchema,
+    ChemInventorySearchSchema,
+    ChemInventoryTokenSchema,
+    DisposeItemSchema,
+    LocationArchivedSchema,
+    LocationSchema,
+    MoveItemSchema,
+    NewItemSchema,
+    NovelCompoundSchema,
+    StructureSearchSchema,
+)
 from sources.extensions import db
 from sources.services.cheminventory import (
     ChemInventoryError,
     ChemInventoryNotConnectedError,
     ChemInventoryRejectedError,
     ChemInventoryUnavailableError,
-    ChemInventoryValidationError,
 )
 from sources.services.inventory import InventoryNotFoundError, InventoryValidationError
 
-from ..utils import json_body
+from ..utils import accepts_form_data
 from . import inventory_api_bp
 
 EDITOR_ONLY_MESSAGE = (
@@ -126,9 +137,6 @@ def _run_cheminventory(action: Callable[[], Any], token_check: bool = False) -> 
     """
     try:
         return action()
-    except ChemInventoryValidationError as error:
-        db.session.rollback()
-        abort(400, str(error))
     except ChemInventoryRejectedError as error:
         db.session.rollback()
         abort(400 if token_check else 502, str(error))
@@ -183,15 +191,15 @@ def lookup_compound(workgroup_name: str) -> Response:
 
 @inventory_api_bp.route("/<workgroup_name>/structure-search", methods=["POST"])
 @login_required
-def structure_search(workgroup_name: str) -> Response:
+@inventory_api_bp.input(StructureSearchSchema)
+def structure_search(workgroup_name: str, json_data: Dict[str, Any]) -> Response:
     """
     Finds the workgroup's compounds matching a drawn structure. The body is
     `{smiles, mode}`, where mode is "exact" or "substructure". It's a POST
     because structures can be too long for a URL; it only reads data.
     """
     workgroup = _member_workgroup(workgroup_name)
-    data = json_body()
-    ids = _run(lambda: services.inventory.search_by_structure(workgroup, data))
+    ids = _run(lambda: services.inventory.search_by_structure(workgroup, json_data))
     return jsonify({"workgroupCompoundIds": ids})
 
 
@@ -200,11 +208,11 @@ def structure_search(workgroup_name: str) -> Response:
 
 @inventory_api_bp.route("/<workgroup_name>/items", methods=["POST"])
 @login_required
-def add_item(workgroup_name: str) -> Response:
+@inventory_api_bp.input(NewItemSchema)
+def add_item(workgroup_name: str, json_data: Dict[str, Any]) -> Response:
     """Adds a container, starting to stock the compound if it's new to the workgroup."""
     workgroup = _editor_workgroup(workgroup_name)
-    data = json_body()
-    item = _run(lambda: services.inventory.add_item(workgroup, data))
+    item = _run(lambda: services.inventory.add_item(workgroup, json_data))
     return jsonify({"id": item.id}), 201
 
 
@@ -212,21 +220,27 @@ def add_item(workgroup_name: str) -> Response:
     "/<workgroup_name>/items/<int:item_id>/adjust", methods=["POST"]
 )
 @login_required
-def adjust_item(workgroup_name: str, item_id: int) -> Response:
+@inventory_api_bp.input(AdjustItemSchema)
+def adjust_item(
+    workgroup_name: str, item_id: int, json_data: Dict[str, Any]
+) -> Response:
     """Sets a container's measured quantity and records the change."""
     workgroup = _editor_workgroup(workgroup_name)
-    data = json_body()
-    _run(lambda: services.inventory.adjust_item(workgroup, item_id, data))
+    _run(lambda: services.inventory.adjust_item(workgroup, item_id, json_data))
     return jsonify({"message": "Quantity updated"})
 
 
 @inventory_api_bp.route("/<workgroup_name>/items/<int:item_id>/move", methods=["POST"])
 @login_required
-def move_item(workgroup_name: str, item_id: int) -> Response:
+@inventory_api_bp.input(MoveItemSchema)
+def move_item(workgroup_name: str, item_id: int, json_data: Dict[str, Any]) -> Response:
     """Moves a container to another location."""
     workgroup = _editor_workgroup(workgroup_name)
-    data = json_body()
-    _run(lambda: services.inventory.move_item(workgroup, item_id, data))
+    _run(
+        lambda: services.inventory.move_item(
+            workgroup, item_id, json_data["location_id"]
+        )
+    )
     return jsonify({"message": "Container moved"})
 
 
@@ -234,11 +248,17 @@ def move_item(workgroup_name: str, item_id: int) -> Response:
     "/<workgroup_name>/items/<int:item_id>/dispose", methods=["POST"]
 )
 @login_required
-def dispose_item(workgroup_name: str, item_id: int) -> Response:
+@inventory_api_bp.input(DisposeItemSchema)
+def dispose_item(
+    workgroup_name: str, item_id: int, json_data: Dict[str, Any]
+) -> Response:
     """Disposes of a container: empties and archives it."""
     workgroup = _editor_workgroup(workgroup_name)
-    data = json_body()
-    _run(lambda: services.inventory.dispose_item(workgroup, item_id, data))
+    _run(
+        lambda: services.inventory.dispose_item(
+            workgroup, item_id, json_data.get("notes")
+        )
+    )
     return jsonify({"message": "Container disposed"})
 
 
@@ -247,11 +267,11 @@ def dispose_item(workgroup_name: str, item_id: int) -> Response:
 
 @inventory_api_bp.route("/<workgroup_name>/locations", methods=["POST"])
 @login_required
-def add_location(workgroup_name: str) -> Response:
+@inventory_api_bp.input(LocationSchema)
+def add_location(workgroup_name: str, json_data: Dict[str, Any]) -> Response:
     """Adds a storage location."""
     workgroup = _editor_workgroup(workgroup_name)
-    data = json_body()
-    location = _run(lambda: services.inventory.add_location(workgroup, data))
+    location = _run(lambda: services.inventory.add_location(workgroup, json_data))
     return jsonify(services.inventory.serialise_location(location)), 201
 
 
@@ -259,12 +279,14 @@ def add_location(workgroup_name: str) -> Response:
     "/<workgroup_name>/locations/<int:location_id>", methods=["PUT"]
 )
 @login_required
-def edit_location(workgroup_name: str, location_id: int) -> Response:
+@inventory_api_bp.input(LocationSchema)
+def edit_location(
+    workgroup_name: str, location_id: int, json_data: Dict[str, Any]
+) -> Response:
     """Renames a location or changes its description."""
     workgroup = _editor_workgroup(workgroup_name)
-    data = json_body()
     location = _run(
-        lambda: services.inventory.edit_location(workgroup, location_id, data)
+        lambda: services.inventory.edit_location(workgroup, location_id, json_data)
     )
     return jsonify(services.inventory.serialise_location(location))
 
@@ -273,12 +295,16 @@ def edit_location(workgroup_name: str, location_id: int) -> Response:
     "/<workgroup_name>/locations/<int:location_id>", methods=["PATCH"]
 )
 @login_required
-def set_location_archived(workgroup_name: str, location_id: int) -> Response:
+@inventory_api_bp.input(LocationArchivedSchema)
+def set_location_archived(
+    workgroup_name: str, location_id: int, json_data: Dict[str, Any]
+) -> Response:
     """Archives or restores a location (`{"isArchived": true | false}`)."""
     workgroup = _editor_workgroup(workgroup_name)
-    data = json_body()
     location = _run(
-        lambda: services.inventory.set_location_archived(workgroup, location_id, data)
+        lambda: services.inventory.set_location_archived(
+            workgroup, location_id, json_data["is_archived"]
+        )
     )
     return jsonify(services.inventory.serialise_location(location))
 
@@ -288,14 +314,14 @@ def set_location_archived(workgroup_name: str, location_id: int) -> Response:
 
 @inventory_api_bp.route("/<workgroup_name>/novel-compounds", methods=["POST"])
 @login_required
-def add_novel_compound(workgroup_name: str) -> Response:
+@inventory_api_bp.input(NovelCompoundSchema)
+def add_novel_compound(workgroup_name: str, json_data: Dict[str, Any]) -> Response:
     """
     Adds a novel compound to one of the user's workbooks in this workgroup,
     validated as in the reaction table.
     """
     workgroup = _editor_workgroup(workgroup_name)
-    data = json_body()
-    compound = _run(lambda: services.inventory.add_novel_compound(workgroup, data))
+    compound = _run(lambda: services.inventory.add_novel_compound(workgroup, json_data))
     return jsonify(compound), 201
 
 
@@ -329,6 +355,7 @@ def _import_csv(workgroup_name: str, save: bool) -> Dict[str, Any]:
 
 @inventory_api_bp.route("/<workgroup_name>/import/preview", methods=["POST"])
 @login_required
+@accepts_form_data
 def preview_import(workgroup_name: str) -> Response:
     """Checks a CSV import and shows what it would do, without saving it."""
     return jsonify(_import_csv(workgroup_name, save=False))
@@ -336,6 +363,7 @@ def preview_import(workgroup_name: str) -> Response:
 
 @inventory_api_bp.route("/<workgroup_name>/import", methods=["POST"])
 @login_required
+@accepts_form_data
 def import_inventory(workgroup_name: str) -> Response:
     """
     Imports a CSV file of containers. Saves nothing unless every row is valid;
@@ -354,7 +382,8 @@ def import_inventory(workgroup_name: str) -> Response:
 
 @inventory_api_bp.route("/<workgroup_name>/cheminventory/search", methods=["POST"])
 @login_required
-def search_cheminventory(workgroup_name: str) -> Response:
+@inventory_api_bp.input(ChemInventorySearchSchema)
+def search_cheminventory(workgroup_name: str, json_data: Dict[str, Any]) -> Response:
     """
     Searches the workgroup's ChemInventory by CAS number or name
     (`{"type": "cas" | "name", "query": ...}`), returning the matching
@@ -363,8 +392,11 @@ def search_cheminventory(workgroup_name: str) -> Response:
     to load ChemInventory and this server.
     """
     workgroup = _member_workgroup(workgroup_name)
-    data = json_body()
-    results = _run_cheminventory(lambda: services.cheminventory.search(workgroup, data))
+    results = _run_cheminventory(
+        lambda: services.cheminventory.search(
+            workgroup, json_data["type"], json_data.get("query", "")
+        )
+    )
     return jsonify(results)
 
 
@@ -378,15 +410,17 @@ def get_cheminventory_connection(workgroup_name: str) -> Response:
 
 @inventory_api_bp.route("/<workgroup_name>/cheminventory/connection", methods=["PUT"])
 @login_required
-def save_cheminventory_connection(workgroup_name: str) -> Response:
+@inventory_api_bp.input(ChemInventoryTokenSchema)
+def save_cheminventory_connection(
+    workgroup_name: str, json_data: Dict[str, Any]
+) -> Response:
     """
     Connects ChemInventory with an API token (`{"token": ...}`), or replaces
     the token. The token is checked with ChemInventory before it's saved.
     """
     workgroup = _editor_workgroup(workgroup_name)
-    data = json_body()
     _run_cheminventory(
-        lambda: services.cheminventory.save_connection(workgroup, data),
+        lambda: services.cheminventory.save_connection(workgroup, json_data["token"]),
         token_check=True,
     )
     return jsonify(services.cheminventory.get_connection_status(workgroup))
