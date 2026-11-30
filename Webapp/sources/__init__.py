@@ -55,6 +55,10 @@ def create_app(c: str = "dev") -> Flask:
 
     register_extensions(app)
 
+    from sources.blueprints.api.errors import format_error
+
+    app.error_processor(format_error)
+
     @app.context_processor
     def inject_globals():
         """
