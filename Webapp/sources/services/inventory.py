@@ -11,7 +11,6 @@ Security notes:
   to the user.
 """
 
-import math
 import re
 from collections import defaultdict
 from datetime import date
@@ -20,6 +19,7 @@ from typing import Any, Dict, Iterable, List, Optional, Union
 
 from flask_login import current_user
 from sources import models, services
+from sources.dto.requests.inventory import CAS_PATTERN
 from sources.extensions import db
 from sources.models.inventory_ledger import StockChangeReason
 from sqlalchemy import func
@@ -29,18 +29,14 @@ from sqlalchemy.orm import joinedload
 EDITOR_ROLES = ("principal_investigator", "senior_researcher")
 
 EXPIRING_SOON_DAYS = 30
-ALLOWED_UNITS = ("mg", "g", "kg", "µL", "mL", "L")
+
 # the largest value a Numeric(12, 4) column holds
-MAX_QUANTITY = Decimal("99999999.9999")
-QUANTITY_PLACES = Decimal("0.0001")
-NOTES_MAX_LENGTH = 500
-LOCATION_NAME_MAX_LENGTH = 100
-LOCATION_DESCRIPTION_MAX_LENGTH = 255
+
 MAX_LOOKUP_QUERY_LENGTH = 200
 MAX_SUGGESTIONS = 5
 
 # digits-digits-check digit, without a leading zero, as the reaction table uses
-CAS_PATTERN = re.compile(r"[1-9]\d{1,6}-\d{2}-\d")
+
 HAZARD_CODE_PATTERN = re.compile(r"(EU)?H\d{3}[A-Za-z]{0,2}")
 
 Chemical = Union[models.Compound, models.NovelCompound]
@@ -69,93 +65,6 @@ def can_edit(workgroup: models.WorkGroup) -> bool:
     """
     role = services.workgroup.get_user_type(workgroup.name, current_user)
     return role in EDITOR_ROLES
-
-
-# --- Input validation --------------------------------------------------------
-
-
-def _read_id(value: Any, label: str) -> int:
-    """Reads a required positive integer id."""
-    # bool is a subclass of int, so rule it out explicitly
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        raise InventoryValidationError(f"Choose a valid {label.lower()}.")
-    return value
-
-
-def _read_text(value: Any, label: str, max_length: int) -> Optional[str]:
-    """Reads optional text: trimmed, with blank or missing values as None."""
-    if value is None:
-        return None
-    if not isinstance(value, str):
-        raise InventoryValidationError(f"{label} must be text.")
-    text = value.strip()
-    if len(text) > max_length:
-        raise InventoryValidationError(
-            f"{label} must be {max_length} characters or fewer."
-        )
-    return text or None
-
-
-def _read_required_text(value: Any, label: str, max_length: int) -> str:
-    """Reads required text, trimmed."""
-    text = _read_text(value, label, max_length)
-    if text is None:
-        raise InventoryValidationError(f"Enter a {label.lower()}.")
-    return text
-
-
-def _read_number(value: Any, label: str) -> float:
-    """Reads a finite JSON number, rejecting booleans, strings, NaN and Infinity."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise InventoryValidationError(f"{label} must be a number.")
-    if not math.isfinite(value):
-        raise InventoryValidationError(f"{label} must be a finite number.")
-    return value
-
-
-def _read_quantity(value: Any, label: str, allow_zero: bool) -> Decimal:
-    """Reads a quantity, rounded to the 4 decimal places the database stores."""
-    number = _read_number(value, label)
-    quantity = Decimal(str(number)).quantize(QUANTITY_PLACES)
-    if quantity < 0 or (quantity == 0 and not allow_zero):
-        smallest = "zero or more" if allow_zero else "more than zero"
-        raise InventoryValidationError(f"{label} must be {smallest}.")
-    if quantity > MAX_QUANTITY:
-        raise InventoryValidationError(f"{label} is too large.")
-    return quantity
-
-
-def _read_optional_positive(value: Any, label: str, maximum: float) -> Optional[float]:
-    """Reads an optional positive number up to `maximum`; blank is None."""
-    if value is None or value == "":
-        return None
-    number = _read_number(value, label)
-    if number <= 0 or number > maximum:
-        raise InventoryValidationError(
-            f"{label} must be more than zero and at most {maximum:g}."
-        )
-    return float(number)
-
-
-def _read_date(value: Any, label: str) -> Optional[date]:
-    """Reads an optional YYYY-MM-DD date; blank is None."""
-    if value is None or value == "":
-        return None
-    if not isinstance(value, str):
-        raise InventoryValidationError(f"{label} must be a date.")
-    try:
-        return date.fromisoformat(value)
-    except ValueError:
-        raise InventoryValidationError(f"{label} must be a valid date.") from None
-
-
-def _read_unit(value: Any) -> str:
-    """Reads a unit from the allowed list."""
-    if value not in ALLOWED_UNITS:
-        raise InventoryValidationError(
-            f"Unit must be one of {', '.join(ALLOWED_UNITS)}."
-        )
-    return value
 
 
 # --- Lookups scoped to a workgroup ------------------------------------------
@@ -539,8 +448,8 @@ def search_by_structure(workgroup: models.WorkGroup, data: Dict[str, Any]) -> Li
 
     Args:
         workgroup: The workgroup.
-        data: The request body: `smiles` from the sketcher and `mode`
-            ("exact" or "substructure").
+        data: Loaded with StructureSearchSchema: `smiles` from the sketcher and
+            `mode` ("exact" or "substructure"), both read by structure_search.
 
     Returns:
         The matching WorkgroupCompound ids, in ascending order.
@@ -581,26 +490,30 @@ def search_by_structure(workgroup: models.WorkGroup, data: Dict[str, Any]) -> Li
 
 
 def _resolve_workgroup_compound(
-    workgroup: models.WorkGroup, data: Dict[str, Any]
+    workgroup: models.WorkGroup, values: Dict[str, Any]
 ) -> models.WorkgroupCompound:
     """
     Finds the WorkgroupCompound a new container belongs to, creating it the
     first time the workgroup stocks a compound.
 
-    `data` holds either `workgroupCompoundId`, or `compound: {source, id}` from
-    the lookup, where source is "compound" or "novel".
-    """
-    workgroup_compound_id = data.get("workgroupCompoundId")
-    compound = data.get("compound")
-    if (workgroup_compound_id is None) == (compound is None):
-        raise InventoryValidationError("Choose a compound.")
+    Args:
+        workgroup: The workgroup.
+        values: Loaded with NewItemSchema, so they hold exactly one of
+            `workgroup_compound_id` and `compound` ({source, id} from the lookup,
+            where source is "compound" or "novel").
 
+    Returns:
+        The WorkgroupCompound, added to the session if it's new.
+
+    Raises:
+        InventoryNotFoundError: If the compound isn't one the user can stock here.
+    """
+    workgroup_compound_id = values.get("workgroup_compound_id")
     if workgroup_compound_id is not None:
         wc = (
             db.session.query(models.WorkgroupCompound)
             .filter(
-                models.WorkgroupCompound.id
-                == _read_id(workgroup_compound_id, "Compound"),
+                models.WorkgroupCompound.id == workgroup_compound_id,
                 models.WorkgroupCompound.workgroup_id == workgroup.id,
             )
             .first()
@@ -609,13 +522,8 @@ def _resolve_workgroup_compound(
             raise InventoryNotFoundError()
         return wc
 
-    if not isinstance(compound, dict) or compound.get("source") not in (
-        "compound",
-        "novel",
-    ):
-        raise InventoryValidationError("Choose a compound.")
-    compound_id = _read_id(compound.get("id"), "Compound")
-
+    compound = values["compound"]
+    compound_id = compound["id"]
     if compound["source"] == "novel":
         chemical = _get_user_novel_compound(workgroup, compound_id)
     else:
@@ -634,53 +542,51 @@ def _resolve_workgroup_compound(
     return wc
 
 
-def add_item(workgroup: models.WorkGroup, data: Dict[str, Any]) -> models.InventoryItem:
+def add_item(
+    workgroup: models.WorkGroup, values: Dict[str, Any]
+) -> models.InventoryItem:
     """
     Adds a container and records it as received in the ledger.
 
     Args:
         workgroup: The workgroup receiving the stock.
-        data: The JSON body from the front end.
+        values: The container, loaded with NewItemSchema.
 
     Returns:
         The new container.
     """
-    item = create_item(workgroup, data)
+    item = create_item(workgroup, values)
     db.session.commit()
     return item
 
 
 def create_item(
-    workgroup: models.WorkGroup, data: Dict[str, Any]
+    workgroup: models.WorkGroup, values: Dict[str, Any]
 ) -> models.InventoryItem:
     """
-    Validates and adds a container, recording it as received in the ledger,
-    without committing. add_item commits; the CSV import commits once for
-    the whole file.
+    Adds a container, recording it as received in the ledger, without
+    committing. add_item commits; the CSV import commits once for the whole file.
 
     Args:
         workgroup: The workgroup receiving the stock.
-        data: As for add_item.
+        values: As for add_item.
 
     Returns:
         The new container, flushed so it has an id.
+
+    Raises:
+        InventoryValidationError: If the barcode is already in use.
+        InventoryNotFoundError: If the location or compound can't be used here.
     """
-    # validate the plain fields before anything is added to the session
-    quantity = _read_quantity(data.get("quantity"), "Quantity", allow_zero=False)
-    unit = _read_unit(data.get("unit"))
-    supplier = _read_text(data.get("supplier"), "Supplier", 255)
-    lot_number = _read_text(data.get("lotNumber"), "Lot number", 100)
-    purity = _read_text(data.get("purity"), "Purity", 50)
-    barcode = _read_text(data.get("barcode"), "Barcode", 100)
-    date_received = _read_date(data.get("dateReceived"), "Date received")
-    expiry_date = _read_date(data.get("expiryDate"), "Expiry date")
-    location = _get_active_location(
-        workgroup, _read_id(data.get("locationId"), "Location")
-    )
+    # check the location and barcode before anything is added to the session
+    location = _get_active_location(workgroup, values["location_id"])
+    barcode = values.get("barcode")
     if barcode:
         _check_barcode_is_free(workgroup, barcode)
 
-    wc = _resolve_workgroup_compound(workgroup, data)
+    wc = _resolve_workgroup_compound(workgroup, values)
+    unit = values["unit"]
+    supplier = values.get("supplier")
     # the first container sets the compound's defaults
     if wc.threshold_unit is None:
         wc.threshold_unit = unit
@@ -691,15 +597,15 @@ def create_item(
     item = services.inventory_ledger.create_inventory_item(
         wc.id,
         location.id,
-        quantity,
+        values["quantity"],
         unit,
         current_user.id,
         supplier=supplier,
-        lot_number=lot_number,
-        purity=purity,
+        lot_number=values.get("lot_number"),
+        purity=values.get("purity"),
         barcode=barcode,
-        date_received=date_received,
-        expiry_date=expiry_date,
+        date_received=values.get("date_received"),
+        expiry_date=values.get("expiry_date"),
     )
     return item
 
@@ -753,7 +659,7 @@ def find_item_by_barcode(
 
 
 def adjust_item(
-    workgroup: models.WorkGroup, item_id: int, data: Dict[str, Any]
+    workgroup: models.WorkGroup, item_id: int, values: Dict[str, Any]
 ) -> models.InventoryItem:
     """
     Sets a container's quantity to a measured value and records the difference.
@@ -762,16 +668,15 @@ def adjust_item(
     Args:
         workgroup: The workgroup.
         item_id: The InventoryItem id.
-        data: The JSON body, with `quantity` and optional `notes`.
+        values: Loaded with AdjustItemSchema: `quantity` and optional `notes`.
 
     Returns:
         The updated container.
     """
     item = _get_active_item(workgroup, item_id)
-    quantity = _read_quantity(data.get("quantity"), "Quantity", allow_zero=True)
-    notes = _read_text(data.get("notes"), "Notes", NOTES_MAX_LENGTH)
+    notes = values.get("notes")
 
-    change = quantity - item.quantity
+    change = values["quantity"] - item.quantity
     if change == 0:
         raise InventoryValidationError("That's the same as the current quantity.")
     if change < 0 and item.date_opened is None:
@@ -785,7 +690,7 @@ def adjust_item(
 
 
 def move_item(
-    workgroup: models.WorkGroup, item_id: int, data: Dict[str, Any]
+    workgroup: models.WorkGroup, item_id: int, location_id: int
 ) -> models.InventoryItem:
     """
     Moves a container to another of the workgroup's locations. Moves don't
@@ -794,15 +699,13 @@ def move_item(
     Args:
         workgroup: The workgroup.
         item_id: The InventoryItem id.
-        data: The JSON body, with `locationId`.
+        location_id: The new Location id.
 
     Returns:
         The updated container.
     """
     item = _get_active_item(workgroup, item_id)
-    location = _get_active_location(
-        workgroup, _read_id(data.get("locationId"), "Location")
-    )
+    location = _get_active_location(workgroup, location_id)
     if location.id == item.location_id:
         raise InventoryValidationError("The container is already in this location.")
 
@@ -812,7 +715,7 @@ def move_item(
 
 
 def dispose_item(
-    workgroup: models.WorkGroup, item_id: int, data: Dict[str, Any]
+    workgroup: models.WorkGroup, item_id: int, notes: Optional[str]
 ) -> models.InventoryItem:
     """
     Disposes of a container: records the remaining quantity as disposed, sets
@@ -821,30 +724,18 @@ def dispose_item(
     Args:
         workgroup: The workgroup.
         item_id: The InventoryItem id.
-        data: The JSON body, with optional `notes`.
+        notes: The reason, or None.
 
     Returns:
         The archived container.
     """
     item = _get_active_item(workgroup, item_id)
-    notes = _read_text(data.get("notes"), "Reason", NOTES_MAX_LENGTH)
-
     item = services.inventory_ledger.dispose_item(item.id, current_user.id, notes=notes)
     db.session.commit()
     return item
 
 
 # --- Locations ---------------------------------------------------------------
-
-
-def _read_location_fields(data: Dict[str, Any]) -> Dict[str, Optional[str]]:
-    """Reads a location's name and description."""
-    return {
-        "name": _read_required_text(data.get("name"), "Name", LOCATION_NAME_MAX_LENGTH),
-        "description": _read_text(
-            data.get("description"), "Description", LOCATION_DESCRIPTION_MAX_LENGTH
-        ),
-    }
 
 
 def _check_location_name_is_unique(
@@ -861,39 +752,48 @@ def _check_location_name_is_unique(
         raise InventoryValidationError("There's already a location with this name.")
 
 
-def add_location(workgroup: models.WorkGroup, data: Dict[str, Any]) -> models.Location:
+def add_location(
+    workgroup: models.WorkGroup, values: Dict[str, Any]
+) -> models.Location:
     """
     Adds a storage location.
 
     Args:
         workgroup: The workgroup.
-        data: The JSON body, with `name` and optional `description`.
+        values: Loaded with LocationSchema: `name` and optional `description`.
 
     Returns:
         The new location.
     """
-    location = create_location(workgroup, data)
+    location = create_location(workgroup, values)
     db.session.commit()
     return location
 
 
 def create_location(
-    workgroup: models.WorkGroup, data: Dict[str, Any]
+    workgroup: models.WorkGroup, values: Dict[str, Any]
 ) -> models.Location:
     """
-    Validates and adds a storage location without committing.
+    Adds a storage location without committing.
 
     Args:
         workgroup: The workgroup.
-        data: As for add_location.
+        values: As for add_location.
 
     Returns:
         The new location, flushed so it has an id.
-    """
-    fields = _read_location_fields(data)
-    _check_location_name_is_unique(workgroup, fields["name"])
 
-    location = models.Location(workgroup_id=workgroup.id, is_archived=False, **fields)
+    Raises:
+        InventoryValidationError: If the workgroup has a location with that name.
+    """
+    _check_location_name_is_unique(workgroup, values["name"])
+
+    location = models.Location(
+        workgroup_id=workgroup.id,
+        is_archived=False,
+        name=values["name"],
+        description=values.get("description"),
+    )
     db.session.add(location)
     db.session.flush()
     return location
@@ -922,7 +822,7 @@ def find_location(workgroup: models.WorkGroup, name: str) -> Optional[models.Loc
 
 
 def edit_location(
-    workgroup: models.WorkGroup, location_id: int, data: Dict[str, Any]
+    workgroup: models.WorkGroup, location_id: int, values: Dict[str, Any]
 ) -> models.Location:
     """
     Renames a location or changes its description.
@@ -930,23 +830,22 @@ def edit_location(
     Args:
         workgroup: The workgroup.
         location_id: The Location id.
-        data: The JSON body, with `name` and optional `description`.
+        values: Loaded with LocationSchema: `name` and optional `description`.
 
     Returns:
         The updated location.
     """
     location = _get_location(workgroup, location_id)
-    fields = _read_location_fields(data)
-    _check_location_name_is_unique(workgroup, fields["name"], exclude_id=location.id)
+    _check_location_name_is_unique(workgroup, values["name"], exclude_id=location.id)
 
-    location.name = fields["name"]
-    location.description = fields["description"]
+    location.name = values["name"]
+    location.description = values.get("description")
     db.session.commit()
     return location
 
 
 def set_location_archived(
-    workgroup: models.WorkGroup, location_id: int, data: Dict[str, Any]
+    workgroup: models.WorkGroup, location_id: int, is_archived: bool
 ) -> models.Location:
     """
     Archives or restores a location. A location that still holds active
@@ -955,16 +854,12 @@ def set_location_archived(
     Args:
         workgroup: The workgroup.
         location_id: The Location id.
-        data: The JSON body, with `isArchived` as a boolean.
+        is_archived: Whether to archive (True) or restore (False) it.
 
     Returns:
         The updated location.
     """
     location = _get_location(workgroup, location_id)
-    is_archived = data.get("isArchived")
-    if not isinstance(is_archived, bool):
-        raise InventoryValidationError("isArchived must be true or false.")
-
     if is_archived:
         active_containers = location.inventory_items.filter(
             models.InventoryItem.is_archived.is_(False)
@@ -1099,22 +994,20 @@ def find_chemical_by_inchi(
     )
 
 
-def get_user_workbook(workgroup: models.WorkGroup, workbook_id: Any) -> models.WorkBook:
+def get_user_workbook(workgroup: models.WorkGroup, workbook_id: int) -> models.WorkBook:
     """
     Gets one of the user's workbooks in this workgroup, for novel compounds.
 
     Args:
         workgroup: The workgroup.
-        workbook_id: The workbook id from the request.
+        workbook_id: The workbook id.
 
     Returns:
         The workbook.
 
     Raises:
-        InventoryValidationError: If the id isn't a positive integer.
         InventoryNotFoundError: If the user has no such workbook here.
     """
-    workbook_id = _read_id(workbook_id, "Workbook")
     workbook = next(
         (
             wb
@@ -1130,13 +1023,13 @@ def get_user_workbook(workgroup: models.WorkGroup, workbook_id: Any) -> models.W
     return workbook
 
 
-def _form_number(value: Optional[float]) -> str:
+def _form_number(value: Optional[Decimal]) -> str:
     """Formats an optional number the way the novel compound form sends it."""
-    return "" if value is None else repr(value)
+    return "" if value is None else repr(float(value))
 
 
 def add_novel_compound(
-    workgroup: models.WorkGroup, data: Dict[str, Any]
+    workgroup: models.WorkGroup, values: Dict[str, Any]
 ) -> Dict[str, Any]:
     """
     Adds a novel compound to one of the user's workbooks, with the same
@@ -1145,55 +1038,47 @@ def add_novel_compound(
 
     Args:
         workgroup: The workgroup.
-        data: The JSON body: `workbookId`, `name`, and optional `cas`, `smiles`,
-            `molWeight`, `density`, `concentration` and `hazardCodes`.
+        values: Loaded with NovelCompoundSchema: `workbook_id`, `name`, and
+            optional `cas`, `smiles`, `mol_weight`, `density`, `concentration`
+            and `hazard_codes`.
 
     Returns:
         The new compound, serialised as for the lookup.
     """
-    workbook = get_user_workbook(workgroup, data.get("workbookId"))
-    novel_compound = create_novel_compound(workbook, data)
+    workbook = get_user_workbook(workgroup, values["workbook_id"])
+    novel_compound = create_novel_compound(workbook, values)
     db.session.commit()
     return serialise_chemical(novel_compound, workgroup)
 
 
 def create_novel_compound(
-    workbook: models.WorkBook, data: Dict[str, Any]
+    workbook: models.WorkBook, values: Dict[str, Any]
 ) -> models.NovelCompound:
     """
-    Validates and adds a novel compound to a workbook without committing.
+    Adds a novel compound to a workbook without committing, after the reaction
+    table's checks.
 
     Args:
         workbook: One of the user's workbooks, from get_user_workbook.
-        data: As for add_novel_compound; `workbookId` isn't used.
+        values: As for add_novel_compound; `workbook_id` isn't used.
 
     Returns:
         The new novel compound, flushed so it has an id.
-    """
-    name = _read_required_text(data.get("name"), "Name", 200)
-    cas = _read_text(data.get("cas"), "CAS number", 20)
-    if cas and not CAS_PATTERN.fullmatch(cas):
-        raise InventoryValidationError("Enter a CAS number like 67-64-1.")
-    smiles = _read_text(data.get("smiles"), "SMILES", 1000)
-    mol_weight = _read_optional_positive(
-        data.get("molWeight"), "Molecular weight", 100000
-    )
-    density = _read_optional_positive(data.get("density"), "Density", 100)
-    concentration = _read_optional_positive(
-        data.get("concentration"), "Concentration", 1000
-    )
-    hazard_codes = _read_text(data.get("hazardCodes"), "Hazard codes", 500)
 
+    Raises:
+        InventoryValidationError: If the reaction table's checks fail, e.g. the
+            name is already used or the SMILES is invalid.
+    """
     new_compound = services.novel_compound.NewNovelCompound(
         workbook,
         form={
-            "name": name,
-            "cas": cas or "",
-            "smiles": smiles or "",
-            "molWeight": _form_number(mol_weight),
-            "density": _form_number(density),
-            "concentration": _form_number(concentration),
-            "hPhrase": hazard_codes or "",
+            "name": values["name"],
+            "cas": values.get("cas") or "",
+            "smiles": values.get("smiles") or "",
+            "molWeight": _form_number(values.get("mol_weight")),
+            "density": _form_number(values.get("density")),
+            "concentration": _form_number(values.get("concentration")),
+            "hPhrase": values.get("hazard_codes") or "",
             # anything but "sketcher" means the SMILES is validated
             "source": "inventory",
         },
