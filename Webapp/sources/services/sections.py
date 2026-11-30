@@ -46,7 +46,8 @@ def update_template_sections(
 
     Args:
         template: The template being edited.
-        sections_data: Items with "name", "sortOrder" and, for existing sections, "id".
+        sections_data: Sections loaded with SectionSchema: "name", "sort_order"
+            and, for existing sections, "id".
 
     Returns:
         The updated and created sections.
@@ -60,14 +61,14 @@ def update_template_sections(
             section = own_sections.get(section_id)
             if section is None:
                 continue
-            section.name = item.get("name")
-            section.sort_order = item.get("sortOrder")
+            section.name = item["name"]
+            section.sort_order = item.get("sort_order")
             updated.append(section)
         else:
             updated.append(
                 create_section(
-                    name=item.get("name"),
-                    sort_order=item.get("sortOrder"),
+                    name=item["name"],
+                    sort_order=item.get("sort_order"),
                     template=template,
                     commit=False,
                 )
@@ -106,8 +107,8 @@ def save_fields(section: models.Section, fields_data: List[Dict[str, Any]]) -> N
 
     Args:
         section: The section being edited.
-        fields_data: Items with "name", "sortOrder", "inputType" (InputType id),
-            "mandatory" and, for existing fields, "id".
+        fields_data: Fields loaded with FieldSchema: "name", "sort_order",
+            "input_type_id", "mandatory" and, for existing fields, "id".
 
     Raises:
         SectionInUseError: When a field to delete has saved values in any instance.
@@ -124,10 +125,10 @@ def save_fields(section: models.Section, fields_data: List[Dict[str, Any]]) -> N
 
     for item in fields_data:
         values = {
-            "name": item.get("name"),
-            "sort_order": item.get("sortOrder"),
-            "input_type_id": item.get("inputType"),
-            "mandatory": item.get("mandatory"),
+            "name": item["name"],
+            "sort_order": item.get("sort_order"),
+            "input_type_id": item["input_type_id"],
+            "mandatory": item.get("mandatory", False),
         }
         field = existing.get(item.get("id"))
         if field is not None:
