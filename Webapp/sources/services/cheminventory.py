@@ -29,11 +29,10 @@ and every response is `{"status": "success" | "error", "data": ...}`.
 """
 
 import logging
-import re
 import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import requests
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
@@ -49,17 +48,11 @@ logger = logging.getLogger(__name__)
 REQUEST_TIMEOUT_SECONDS = 20
 SEARCH_TIME_LIMIT_SECONDS = 30
 
-SEARCH_TYPES = ("cas", "name")
-# CAS registry numbers: 2-7 digits, 2 digits, 1 check digit (as the client's
-# CAS_PATTERN in components/inventory/utils.jsx)
-CAS_PATTERN = re.compile(r"[1-9]\d{1,6}-\d{2}-\d", re.ASCII)
-MIN_NAME_LENGTH = 2
-MAX_QUERY_LENGTH = 100
 # Containers kept from one search; a common solvent can match hundreds
 MAX_SEARCH_RESULTS = 200
 
 TOKEN_HINT_LENGTH = 4
-MAX_TOKEN_LENGTH = 512
+
 MAX_LOGGED_TEXT_LENGTH = 200
 
 # ChemInventory account types (from /general/getdetails) with more permissions
@@ -93,10 +86,6 @@ class ChemInventoryNotConnectedError(Exception):
 
 class ChemInventoryUnavailableError(Exception):
     """The integration is switched off or misconfigured on this server."""
-
-
-class ChemInventoryValidationError(ValueError):
-    """Invalid input from the user. The message is safe to show users."""
 
 
 def _loggable(value: Any) -> str:
@@ -340,27 +329,6 @@ def _client(token: str, time_limit: float) -> _Client:
 # --- Connection --------------------------------------------------------------
 
 
-def _read_token(value: Any) -> str:
-    """
-    Validates an API token from the request body.
-
-    Args:
-        value: The submitted token.
-
-    Returns:
-        The token, trimmed.
-
-    Raises:
-        ChemInventoryValidationError: If it's missing or malformed.
-    """
-    if not isinstance(value, str) or not value.strip():
-        raise ChemInventoryValidationError("Enter an API token.")
-    token = value.strip()
-    if len(token) > MAX_TOKEN_LENGTH or any(c.isspace() for c in token):
-        raise ChemInventoryValidationError("That doesn't look like an API token.")
-    return token
-
-
 def _as_int(value: Any) -> Optional[int]:
     """A ChemInventory number (which may be a string) as an int, or None."""
     try:
@@ -532,7 +500,7 @@ def _apply_token(
 
 
 def save_connection(
-    workgroup: models.WorkGroup, data: Dict[str, Any]
+    workgroup: models.WorkGroup, token: str
 ) -> models.ChemInventoryConnection:
     """
     Connects the workgroup to ChemInventory, or replaces its token. The token
@@ -540,18 +508,17 @@ def save_connection(
 
     Args:
         workgroup: The workgroup.
-        data: The request body, with `token`.
+        token: The API token, trimmed and checked for shape
+            (ChemInventoryTokenSchema).
 
     Returns:
         The saved connection.
 
     Raises:
-        ChemInventoryValidationError: If the token is missing or malformed.
         ChemInventoryRejectedError: If ChemInventory refuses the token.
         ChemInventoryError: If ChemInventory can't be reached.
         ChemInventoryUnavailableError: If the integration is switched off.
     """
-    token = _read_token(data.get("token"))
     encrypted_token = encrypt_token(workgroup.id, token)  # fails early if off
     details = check_token(token)
     token_hint = token[-TOKEN_HINT_LENGTH:]
@@ -653,35 +620,6 @@ def _iso_date(value: Any) -> Optional[str]:
         return None
 
 
-def _read_search(data: Dict[str, Any]) -> Tuple[str, str]:
-    """
-    Validates a search from the request body.
-
-    Args:
-        data: The request body, with `type` ("cas" or "name") and `query`.
-
-    Returns:
-        The search type and the trimmed query.
-
-    Raises:
-        ChemInventoryValidationError: If either is missing or malformed.
-    """
-    search_type = data.get("type")
-    if search_type not in SEARCH_TYPES:
-        raise ChemInventoryValidationError("Choose to search by CAS number or name.")
-
-    query = data.get("query")
-    query = query.strip() if isinstance(query, str) else ""
-    if search_type == "cas":
-        if not CAS_PATTERN.fullmatch(query):
-            raise ChemInventoryValidationError("Enter a CAS number like 67-64-1.")
-    elif not MIN_NAME_LENGTH <= len(query) <= MAX_QUERY_LENGTH:
-        raise ChemInventoryValidationError(
-            f"Enter a name of {MIN_NAME_LENGTH} to {MAX_QUERY_LENGTH} characters."
-        )
-    return search_type, query
-
-
 def _serialise_container(raw: Dict[str, Any]) -> Dict[str, Any]:
     """
     A container from a ChemInventory search, with only the fields the page
@@ -753,14 +691,15 @@ def _group_by_location(raw_containers: List[Dict[str, Any]]) -> List[Dict[str, A
     return sorted(locations.values(), key=lambda loc: loc["name"].lower())
 
 
-def search(workgroup: models.WorkGroup, data: Dict[str, Any]) -> Dict[str, Any]:
+def search(workgroup: models.WorkGroup, search_type: str, query: str) -> Dict[str, Any]:
     """
     Searches the workgroup's ChemInventory for containers of a substance, by
     CAS number or name (ChemInventory includes synonyms in name searches).
 
     Args:
         workgroup: The workgroup.
-        data: The request body, with `type` ("cas" or "name") and `query`.
+        search_type: "cas" or "name".
+        query: A CAS number or a name, checked by ChemInventorySearchSchema.
 
     Returns:
         `type`, `query`, `locations` (one per location holding a match, each
@@ -769,12 +708,10 @@ def search(workgroup: models.WorkGroup, data: Dict[str, Any]) -> Dict[str, Any]:
         the first were kept.
 
     Raises:
-        ChemInventoryValidationError: If the search is missing or malformed.
         ChemInventoryUnavailableError: If the integration is switched off.
         ChemInventoryNotConnectedError: If the workgroup hasn't connected.
         ChemInventoryError: If ChemInventory can't be reached, or refuses.
     """
-    search_type, query = _read_search(data)
     if not is_available():
         raise ChemInventoryUnavailableError(NOT_AVAILABLE_MESSAGE)
     connection = get_connection(workgroup)
