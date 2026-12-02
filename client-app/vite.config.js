@@ -16,6 +16,7 @@ export default defineConfig({
         app: path.resolve(__dirname, "index.html"),
         coshhForm: path.resolve(__dirname, "src/entries/coshh-form.jsx"),
         workupForm: path.resolve(__dirname, "src/entries/workup-form.jsx"),
+        methodForm: path.resolve(__dirname, "src/entries/method-form.jsx"),
       },
     },
   },
