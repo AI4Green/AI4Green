@@ -78,6 +78,11 @@ def mock_vite_manifest(monkeypatch):
             "css": ["assets/workup-form-test.css"],
             "isEntry": True,
         },
+        "src/entries/method-form.jsx": {
+            "file": "assets/method-form-test.js",
+            "css": ["assets/method-form-test.css"],
+            "isEntry": True,
+        },
     }
 
     real_open = open
