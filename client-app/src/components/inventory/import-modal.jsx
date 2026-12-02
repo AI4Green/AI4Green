@@ -30,6 +30,7 @@ import {
   tableProps,
 } from "./ui.jsx";
 import { describeError } from "./use-inventory-action.js";
+import { downloadBlob } from "./utils.jsx";
 
 // matches MAX_FILE_BYTES in services/inventory_import.py; the server checks too
 const MAX_FILE_BYTES = 1024 * 1024;
@@ -83,13 +84,10 @@ const COLUMNS = [
 /** Downloads a CSV with just the header row. */
 const downloadTemplate = () => {
   const csv = `${COLUMNS.map((column) => column.name).join(",")}\r\n`;
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "ai4green-inventory-import-template.csv";
-  link.click();
-  // revoke after the click has started the download
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  downloadBlob(
+    new Blob([csv], { type: "text/csv" }),
+    "ai4green-inventory-import-template.csv",
+  );
 };
 
 /**

@@ -15,10 +15,12 @@ Access:
 Errors are JSON (APIFlask) with a `message` the front end can show.
 """
 
+import io
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict
 
 from apiflask import abort
-from flask import Response, jsonify, request
+from flask import Response, current_app, jsonify, request, send_file
 from flask_login import current_user, login_required
 from sources import models, services
 from sources.extensions import db
@@ -30,6 +32,7 @@ from sources.services.cheminventory import (
     ChemInventoryValidationError,
 )
 from sources.services.inventory import InventoryNotFoundError, InventoryValidationError
+from werkzeug.utils import secure_filename
 
 from ..utils import json_body
 from . import inventory_api_bp
@@ -344,6 +347,58 @@ def import_inventory(workgroup_name: str) -> Response:
     result = _import_csv(workgroup_name, save=True)
     status = 201 if result["saved"] else 400
     return jsonify(result), status
+
+
+# --- Audit export ------------------------------------------------------------
+
+
+def _bool_arg(name: str) -> bool:
+    """
+    Reads an optional true/false query argument, which defaults to false.
+
+    Args:
+        name: The query argument's name.
+
+    Returns:
+        Its value.
+    """
+    value = request.args.get(name, "false").strip().lower()
+    if value not in ("true", "false"):
+        abort(400, f"{name} must be true or false.")
+    return value == "true"
+
+
+@inventory_api_bp.route("/<workgroup_name>/export", methods=["GET"])
+@login_required
+def export_inventory(workgroup_name: str) -> Response:
+    """
+    Downloads the inventory for an external audit: a zip of containers.csv,
+    ledger.csv and a README (see services.inventory_export). Disposed and
+    archived containers are only listed with `?includeArchived=true`; the
+    ledger always covers every container. A GET with no side effects, so it
+    needs no CSRF protection.
+    """
+    workgroup = _editor_workgroup(workgroup_name)
+    include_archived = _bool_arg("includeArchived")
+    exported_at = datetime.now(timezone.utc)
+    content = services.inventory_export.export_inventory(
+        workgroup, current_user, include_archived, exported_at
+    )
+    current_app.logger.info(
+        "Inventory export: workgroup %s by user %s (archived included: %s)",
+        workgroup.id,
+        current_user.id,
+        include_archived,
+    )
+    file_name = secure_filename(workgroup.name) or "workgroup"
+    response = send_file(
+        io.BytesIO(content),
+        mimetype="application/zip",
+        as_attachment=True,
+        download_name=f"{file_name}-inventory-{exported_at:%Y%m%d-%H%M}.zip",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 # --- ChemInventory -----------------------------------------------------------

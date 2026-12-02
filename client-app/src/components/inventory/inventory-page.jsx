@@ -7,6 +7,7 @@ import { SegmentButton } from "./inventory-filters.jsx";
 import ChemInventoryView from "./cheminventory-view.jsx";
 import { ChemInventoryModal } from "./cheminventory-modal.jsx";
 import { AddStockModal } from "./add-stock-modal.jsx";
+import { ExportModal } from "./export-modal.jsx";
 import { HistoryDrawer } from "./history-drawer.jsx";
 import { ImportModal } from "./import-modal.jsx";
 import { AdjustModal, DisposeModal, MoveModal } from "./item-modals.jsx";
@@ -67,7 +68,8 @@ export default function InventoryPage() {
   const isChemInventory = showSourceToggle && source === SOURCES.chemInventory;
 
   // The open modal or drawer, or null. `type` is an item action (adjust |
-  // move | dispose | history), addContainer, addStock, import or chemInventory.
+  // move | dispose | history), addContainer, addStock, import, export or
+  // chemInventory.
   const [dialog, setDialog] = useState(null);
 
   // The compound each container belongs to, so item actions can show its name
@@ -82,6 +84,7 @@ export default function InventoryPage() {
   const handleAddContainer = (wc) => setDialog({ type: "addContainer", wc });
   const handleAddStock = () => setDialog({ type: "addStock" });
   const handleImport = () => setDialog({ type: "import" });
+  const handleExport = () => setDialog({ type: "export" });
   const handleOpenChemInventorySettings = () =>
     setDialog({ type: "chemInventory" });
   const closeDialog = () => setDialog(null);
@@ -118,6 +121,7 @@ export default function InventoryPage() {
             {canEdit && (
               <>
                 <InvButton onClick={handleImport}>Import CSV</InvButton>
+                <InvButton onClick={handleExport}>Export</InvButton>
                 <InvButton primary onClick={handleAddStock}>
                   + Add stock
                 </InvButton>
@@ -172,6 +176,9 @@ export default function InventoryPage() {
           workbooks={inventory.workbooks}
           onClose={closeDialog}
         />
+      )}
+      {dialog?.type === "export" && (
+        <ExportModal workgroupName={workgroupName} onClose={closeDialog} />
       )}
       {dialog?.type === "chemInventory" && connection && (
         <ChemInventoryModal

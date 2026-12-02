@@ -67,6 +67,21 @@ export const underline = {
 // matches the mockup's (max-width: 720px) breakpoint exactly
 export const MOBILE = "@media (max-width: 720px)";
 
+// Props for a Chakra Checkbox in the brand's style, with a 44px tap target
+export const checkboxProps = {
+  spacing: "8px",
+  minH: "44px",
+  sx: {
+    ".chakra-checkbox__label": { fontSize: "14px" },
+    ".chakra-checkbox__control": { borderColor: INV.control },
+    ".chakra-checkbox__control[data-checked], .chakra-checkbox__control[data-checked][data-hover]":
+      { bg: INV.accent, borderColor: INV.accent },
+    ".chakra-checkbox__control[data-focus-visible]": focusRing,
+    ".chakra-checkbox__control[data-focus-visible] ~ .chakra-checkbox__label":
+      underline,
+  },
+};
+
 // variant="unstyled" still gets Chakra's base and size styles, so reset those
 const bareButton = {
   variant: "unstyled",

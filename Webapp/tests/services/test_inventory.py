@@ -9,7 +9,10 @@ Sets up its own workgroups so it doesn't affect other test modules:
   can't reach another's data.
 """
 
-from typing import Dict
+import csv
+import io
+import zipfile
+from typing import Dict, List
 
 import pytest
 from flask import Flask
@@ -497,3 +500,112 @@ def test_structure_search_validation(
     response = _structure_search(client, smiles, mode)
     assert response.status_code == 400
     assert message in response.json["message"]
+
+
+# --- Audit export ------------------------------------------------------------
+
+
+def _export(client: FlaskClient, **query) -> Dict[str, List[Dict[str, str]]]:
+    """
+    Downloads the audit export and reads its CSV files.
+
+    Returns:
+        Each CSV file's rows, keyed by file name, plus the README's text
+        under "README.txt".
+    """
+    response = client.get(f"{BASE}/export", query_string=query)
+    assert response.status_code == 200, response.data[:200]
+    assert response.mimetype == "application/zip"
+    assert "attachment" in response.headers["Content-Disposition"]
+    with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+        assert sorted(archive.namelist()) == [
+            "README.txt",
+            "containers.csv",
+            "ledger.csv",
+        ]
+        files = {
+            name: list(
+                csv.DictReader(io.StringIO(archive.read(name).decode("utf-8-sig")))
+            )
+            for name in ("containers.csv", "ledger.csv")
+        }
+        files["README.txt"] = archive.read("README.txt").decode("utf-8")
+    return files
+
+
+def test_export_lists_containers_and_ledger(client: FlaskClient, inventory_setup):
+    """The export has a row per active container and every quantity change."""
+    login(client)
+    shelf = _add_location(client, BASE, "Export shelf")
+    kept = _add_item(client, BASE, shelf, lotNumber="EXPORT-KEPT")
+    disposed = _add_item(client, BASE, shelf, lotNumber="EXPORT-DISPOSED")
+    client.post(f"{BASE}/items/{kept}/adjust", json={"quantity": 120})
+    client.post(f"{BASE}/items/{disposed}/dispose", json={"notes": "Expired"})
+
+    files = _export(client)
+    containers = {row["Container ID"]: row for row in files["containers.csv"]}
+    assert str(kept) in containers and str(disposed) not in containers
+    row = containers[str(kept)]
+    assert row["Compound"] == COMPOUND_NAME
+    assert row["CAS"] == COMPOUND_CAS
+    assert row["SMILES"] == "C"
+    assert row["Location"] == "Export shelf"
+    assert float(row["Quantity"]) == 120
+    assert row["Status"] == "Active"
+
+    # the ledger keeps the disposed container's history, with negative changes as numbers
+    ledger = [
+        (row["Container ID"], row["Reason"], float(row["Change"]), row["User"])
+        for row in files["ledger.csv"]
+        if row["Container ID"] in (str(kept), str(disposed))
+    ]
+    assert (str(kept), "adjustment", -380.0, "Gloria Testeban") in ledger
+    assert (str(disposed), "disposed", -500.0, "Gloria Testeban") in ledger
+    assert WORKGROUP in files["README.txt"]
+    assert "active containers only" in files["README.txt"]
+
+
+def test_export_can_include_archived_containers(client: FlaskClient, inventory_setup):
+    """With includeArchived=true, disposed containers are listed as disposed."""
+    login(client)
+    shelf = _add_location(client, BASE, "Export archive shelf")
+    disposed = _add_item(client, BASE, shelf, lotNumber="EXPORT-ARCHIVED")
+    client.post(f"{BASE}/items/{disposed}/dispose", json={"notes": "Old"})
+
+    files = _export(client, includeArchived="true")
+    containers = {row["Container ID"]: row for row in files["containers.csv"]}
+    assert containers[str(disposed)]["Status"] == "Disposed"
+    assert containers[str(disposed)]["Disposed date"] != ""
+
+    response = client.get(f"{BASE}/export", query_string={"includeArchived": "maybe"})
+    assert response.status_code == 400
+
+
+def test_export_escapes_formulas(client: FlaskClient, inventory_setup):
+    """Text a spreadsheet would run as a formula is prefixed with an apostrophe."""
+    login(client)
+    shelf = _add_location(client, BASE, "=HYPERLINK(1)")
+    item_id = _add_item(
+        client, BASE, shelf, lotNumber="=1+1", supplier="@SUM(A1)", purity="-5%"
+    )
+
+    containers = {row["Container ID"]: row for row in _export(client)["containers.csv"]}
+    row = containers[str(item_id)]
+    assert row["Lot number"] == "'=1+1"
+    assert row["Supplier"] == "'@SUM(A1)"
+    assert row["Purity"] == "'-5%"
+    assert row["Location"] == "'=HYPERLINK(1)"
+
+
+def test_export_access(client: FlaskClient, inventory_setup):
+    """Only principal investigators and senior researchers can export."""
+    login(client, "inv_member", PASSWORD)
+    assert client.get(f"{BASE}/export").status_code == 403
+
+    client.get("/auth/logout")
+    login(client, "inv_outsider", PASSWORD)
+    assert client.get(f"{BASE}/export").status_code == 404
+
+    client.get("/auth/logout")
+    login(client, "inv_senior", PASSWORD)
+    assert client.get(f"{BASE}/export").status_code == 200

@@ -3,7 +3,7 @@
 from urllib.parse import quote
 
 from e2e.pages.base_page import BasePage
-from playwright.sync_api import Locator
+from playwright.sync_api import Download, Locator
 
 
 class InventoryPage(BasePage):
@@ -159,6 +159,24 @@ class InventoryPage(BasePage):
         dialog = self.dialog("Dispose of container")
         dialog.get_by_label("Reason").fill(reason)
         dialog.get_by_role("button", name="Dispose", exact=True).click()
+
+    def export(self, include_archived: bool = False) -> Download:
+        """
+        Download the audit export with "Export".
+
+        Args:
+            include_archived: Tick "Include disposed and archived containers".
+
+        Returns:
+            The finished download.
+        """
+        self.page.get_by_role("button", name="Export", exact=True).click()
+        dialog = self.dialog("Export inventory")
+        if include_archived:
+            dialog.get_by_text("Include disposed and archived containers").click()
+        with self.page.expect_download() as download_info:
+            dialog.get_by_role("button", name="Download").click()
+        return download_info.value
 
     def show_archived(self) -> None:
         """Tick "Show archived" so archived containers are listed too."""

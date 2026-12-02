@@ -9,6 +9,7 @@ import {
 } from "@chakra-ui/react";
 import { STRUCTURE_MODE_LABELS } from "components/core/structure-sketcher/structure-search-labels.js";
 import {
+  checkboxProps,
   controlProps,
   focusRing,
   INV,
@@ -220,17 +221,7 @@ export default function InventoryFilters({
       <Checkbox
         isChecked={filters.showArchived}
         onChange={set("showArchived")}
-        spacing="8px"
-        minH="44px"
-        sx={{
-          ".chakra-checkbox__label": { fontSize: "14px" },
-          ".chakra-checkbox__control": { borderColor: INV.control },
-          ".chakra-checkbox__control[data-checked], .chakra-checkbox__control[data-checked][data-hover]":
-            { bg: INV.accent, borderColor: INV.accent },
-          ".chakra-checkbox__control[data-focus-visible]": focusRing,
-          ".chakra-checkbox__control[data-focus-visible] ~ .chakra-checkbox__label":
-            underline,
-        }}
+        {...checkboxProps}
       >
         Show archived
       </Checkbox>

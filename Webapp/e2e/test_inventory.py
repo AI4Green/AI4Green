@@ -6,6 +6,10 @@ The inventory workgroup is seeded with two locations and one stocked compound
 from the ``inventory_container`` fixture, so they don't depend on each other.
 """
 
+import csv
+import io
+import zipfile
+from pathlib import Path
 from typing import Callable
 
 from e2e.pages.inventory_page import InventoryPage
@@ -159,3 +163,37 @@ def test_standard_member_can_view_but_not_change_stock(
     expect(inventory.container_action("Adjust", inventory_container)).to_have_count(0)
     expect(inventory.container_action("Dispose", inventory_container)).to_have_count(0)
     expect(inventory.add_stock_button).to_have_count(0)
+
+
+def test_pi_exports_inventory_for_audit(
+    logged_in_page: Page, inventory_container: str
+) -> None:
+    """The PI downloads a zip of the containers and their ledger for an audit."""
+    inventory = InventoryPage(logged_in_page)
+    inventory.goto(INVENTORY_WORKGROUP)
+
+    download = inventory.export()
+
+    assert download.suggested_filename.endswith(".zip")
+    with zipfile.ZipFile(Path(download.path())) as archive:
+        assert {"containers.csv", "ledger.csv", "README.txt"} <= set(archive.namelist())
+        containers = list(
+            csv.DictReader(
+                io.StringIO(archive.read("containers.csv").decode("utf-8-sig"))
+            )
+        )
+    assert inventory_container in {row["Lot number"] for row in containers}
+    expect(inventory.toast("Inventory exported")).to_be_visible()
+
+
+def test_standard_member_cannot_export(
+    log_in_as: Callable[[str, str], Page],
+) -> None:
+    """Only principal investigators and senior researchers see "Export"."""
+    page = log_in_as(STANDARD_MEMBER_USERNAME, ROLE_USER_PASSWORD)
+
+    inventory = InventoryPage(page)
+    inventory.goto(INVENTORY_WORKGROUP)
+
+    expect(inventory.heading).to_be_visible()
+    expect(page.get_by_role("button", name="Export", exact=True)).to_have_count(0)
