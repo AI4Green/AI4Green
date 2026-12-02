@@ -222,7 +222,7 @@ def _readme(
             "AI4Green inventory export",
             "",
             f"Workgroup: {workgroup.name}",
-            f"Institution: {workgroup.institution or ''}",
+            f"Institution: {workgroup.Institution.name}",
             f"Exported at (UTC): {_utc(exported_at)}",
             f"Exported by: {exported_by.fullname} <{exported_by.email}>",
             "",
