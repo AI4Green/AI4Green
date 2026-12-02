@@ -224,6 +224,34 @@ def workup_changed(
     send_message(message)
 
 
+def method_changed(
+    person: models.Person,
+    reaction: models.Reaction,
+    field_name: str,
+    change_details: Dict[str, Any],
+) -> None:
+    """
+    Record a change to a reaction's method (setup, conditions or additions).
+
+    Args:
+        person: The person who made the change.
+        reaction: The reaction whose method changed.
+        field_name: What happened, e.g. "Method Addition Added".
+        change_details: The changed values.
+    """
+    message = ReactionEditMessage(
+        full_name=person.user.fullname,
+        email=person.user.email,
+        workgroup=reaction.workbook.group,
+        workbook=reaction.workbook.id,
+        reaction=reaction.id,
+        field_name=field_name,
+        change_details=change_details,
+        date=datetime.now().strftime("%Y-%m-%d"),
+    )
+    send_message(message)
+
+
 def normalise_json_fields(data):
     """converts dict with json strings to nested dict"""
     for key, value in data.items():
