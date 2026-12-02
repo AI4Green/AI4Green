@@ -78,6 +78,30 @@ class InventoryPage(BasePage):
             has=self.page.get_by_role("button", name=f"Expand {compound_name}")
         )
 
+    def compound_name(self, compound_name: str) -> Locator:
+        """
+        Find a compound's name in its row, which shows its structure when hovered or focused.
+
+        Args:
+            compound_name: The compound's name.
+
+        Returns:
+            Locator for the name.
+        """
+        return self.compound_row(compound_name).get_by_text(compound_name, exact=True)
+
+    def structure_images(self, compound_name: str) -> Locator:
+        """
+        Find the drawings of a compound's structure, in its popover or expanded row.
+
+        Args:
+            compound_name: The compound's name.
+
+        Returns:
+            Locator for the images.
+        """
+        return self.page.get_by_role("img", name=f"Structure of {compound_name}")
+
     def expand_compound(self, compound_name: str) -> None:
         """
         Expand a compound's row to list its containers.

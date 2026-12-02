@@ -1,5 +1,7 @@
+import { structureImageUrl } from "api/inventory";
 import {
   Box,
+  Flex,
   Table,
   Tbody,
   Text,
@@ -8,6 +10,7 @@ import {
   VisuallyHidden,
 } from "@chakra-ui/react";
 import { Fragment, useState } from "react";
+import { CompoundStructure, StructurePopover } from "./compound-structure.jsx";
 import ContainersTable from "./containers-table.jsx";
 import {
   Badge,
@@ -17,6 +20,7 @@ import {
   InvTd,
   InvTh,
   LinkButton,
+  MOBILE,
   Muted,
   tableProps,
 } from "./ui.jsx";
@@ -29,8 +33,11 @@ const COLUMN_COUNT = 8;
  *   summary  result of summarise(wc)
  *   items    containers to show when the row is expanded (already filtered)
  * canEdit shows the actions that change stock; without it only History shows.
+ * Compounds with a structure show it when the name is hovered or focused, and
+ * above their containers when expanded.
  */
 export default function CompoundTable({
+  workgroupName,
   rows,
   canEdit,
   onItemAction,
@@ -67,6 +74,9 @@ export default function CompoundTable({
         {rows.map(({ wc, summary, items }) => {
           const isOpen = expanded.has(wc.id);
           const name = wc.compound.name;
+          const structureSrc = wc.compound.hasStructure
+            ? structureImageUrl(workgroupName, wc.id)
+            : null;
 
           return (
             <Fragment key={wc.id}>
@@ -94,7 +104,13 @@ export default function CompoundTable({
                   />
                 </InvTd>
                 <InvTd>
-                  <Text as="b">{name}</Text>
+                  {structureSrc ? (
+                    <StructurePopover src={structureSrc} name={name}>
+                      <Text as="b">{name}</Text>
+                    </StructurePopover>
+                  ) : (
+                    <Text as="b">{name}</Text>
+                  )}
                   <Muted>{wc.compound.cas}</Muted>
                 </InvTd>
                 <InvTd>
@@ -134,14 +150,32 @@ export default function CompoundTable({
                     py={0}
                     borderColor={INV.line}
                   >
-                    <Box bg={INV.sub} pt={0} pr="14px" pb="12px" pl="56px">
-                      <ContainersTable
-                        items={items}
-                        nested
-                        canEdit={canEdit}
-                        onItemAction={onItemAction}
-                      />
-                    </Box>
+                    <Flex
+                      bg={INV.sub}
+                      pt={0}
+                      pr="14px"
+                      pb="12px"
+                      pl="56px"
+                      gap="16px"
+                      align="flex-start"
+                      sx={{ [MOBILE]: { flexDirection: "column", pl: "14px" } }}
+                    >
+                      {structureSrc && (
+                        <CompoundStructure
+                          src={structureSrc}
+                          name={name}
+                          mt="12px"
+                        />
+                      )}
+                      <Box flex="1" minW={0}>
+                        <ContainersTable
+                          items={items}
+                          nested
+                          canEdit={canEdit}
+                          onItemAction={onItemAction}
+                        />
+                      </Box>
+                    </Flex>
                   </InvTd>
                 </Tr>
               )}

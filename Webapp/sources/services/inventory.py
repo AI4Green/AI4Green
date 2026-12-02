@@ -398,6 +398,8 @@ def _serialise_workgroup_compound(
             "cas": chemical.cas or "",
             **_serialise_hazards(chemical, hazard_statements),
             "isNovel": wc.novel_compound_id is not None,
+            # whether the structure preview can be requested
+            "hasStructure": bool(chemical.smiles and chemical.smiles.strip()),
         },
         "preferredSupplier": wc.preferred_supplier,
         "minStockThreshold": _number(wc.min_stock_threshold),
@@ -530,6 +532,37 @@ def get_item_history(workgroup: models.WorkGroup, item_id: int) -> List[Dict[str
         models.InventoryLedgerEntry.created_at, models.InventoryLedgerEntry.id
     ).all()
     return [serialise_ledger_entry(entry) for entry in entries]
+
+
+def get_structure_svg(workgroup: models.WorkGroup, workgroup_compound_id: int) -> str:
+    """
+    Draws the structure of a compound the workgroup holds.
+
+    Args:
+        workgroup: The workgroup.
+        workgroup_compound_id: The WorkgroupCompound id.
+
+    Returns:
+        The structure as an SVG document.
+
+    Raises:
+        InventoryNotFoundError: If the workgroup doesn't hold the compound, or
+            the compound has no structure that can be drawn.
+    """
+    workgroup_compound = (
+        db.session.query(models.WorkgroupCompound)
+        .filter(
+            models.WorkgroupCompound.id == workgroup_compound_id,
+            models.WorkgroupCompound.workgroup_id == workgroup.id,
+        )
+        .first()
+    )
+    if workgroup_compound is None:
+        raise InventoryNotFoundError()
+    svg = services.structure_image.smiles_to_svg(workgroup_compound.chemical.smiles)
+    if svg is None:
+        raise InventoryNotFoundError()
+    return svg
 
 
 def search_by_structure(workgroup: models.WorkGroup, data: Dict[str, Any]) -> List[int]:
