@@ -51,11 +51,11 @@ def test_compound_structure_previews(logged_in_page: Page) -> None:
 
     logged_in_page.mouse.move(0, 0)
     inventory.expand_compound(STOCKED_COMPOUND_NAME)
-    expanded = inventory.compound_row(STOCKED_COMPOUND_NAME).locator(
-        "xpath=following-sibling::tr[1]"
-    )
+    # the popover is rendered outside the table, so this is the expanded row's drawing
     expect(
-        expanded.get_by_role("img", name=f"Structure of {STOCKED_COMPOUND_NAME}")
+        logged_in_page.get_by_role("cell").get_by_role(
+            "img", name=f"Structure of {STOCKED_COMPOUND_NAME}"
+        )
     ).to_be_visible()
 
 
