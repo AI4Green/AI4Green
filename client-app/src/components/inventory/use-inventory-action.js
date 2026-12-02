@@ -35,7 +35,11 @@ export const describeError = async (error) => {
     return "This couldn't be found. It may have been removed, or you may no longer have access to it. Try refreshing the page.";
   }
   if (status === 403) {
-    return "Only principal investigators and senior researchers can change this workgroup's inventory.";
+    const detail = await readErrorMessage(error.response);
+    return (
+      detail ??
+      "Only principal investigators and senior researchers can change this workgroup's inventory."
+    );
   }
   if (status === 400) {
     const detail = await readErrorMessage(error.response);

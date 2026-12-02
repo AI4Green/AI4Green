@@ -133,7 +133,11 @@ def test_standard_member_can_read_but_not_write(client: FlaskClient, inventory_s
     login(client, "inv_member", PASSWORD)
     response = client.get(BASE)
     assert response.status_code == 200
-    assert response.json["permissions"] == {"canEdit": False}
+    assert response.json["permissions"] == {
+        "canEdit": False,
+        "canManage": False,
+        "isGuest": False,
+    }
 
     response = client.post(f"{BASE}/locations", json={"name": "Member shelf"})
     assert response.status_code == 403
@@ -143,7 +147,11 @@ def test_standard_member_can_read_but_not_write(client: FlaskClient, inventory_s
 def test_senior_researcher_can_write(client: FlaskClient, inventory_setup):
     """Senior researchers can change the inventory."""
     login(client, "inv_senior", PASSWORD)
-    assert client.get(BASE).json["permissions"] == {"canEdit": True}
+    assert client.get(BASE).json["permissions"] == {
+        "canEdit": True,
+        "canManage": True,
+        "isGuest": False,
+    }
     _add_location(client, BASE, "Senior shelf")
 
 

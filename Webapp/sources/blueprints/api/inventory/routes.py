@@ -1,11 +1,16 @@
 """
 Inventory API for the React inventory pages.
 
-Access:
-- Every route needs a logged-in member of the workgroup. Anyone else gets a
-  404, so the routes don't reveal which workgroups exist.
-- Reading is open to all members; changes need a principal investigator or
-  senior researcher (services.inventory.EDITOR_ROLES), otherwise 403.
+Access (services.inventory_access has the full table):
+- Every route needs a logged-in member of the workgroup, or of a guest
+  workgroup it shares its inventory with. Anyone else gets a 404, so the
+  routes don't reveal which workgroups exist.
+- Reading is open to everyone with access. Using stock (adding, adjusting,
+  moving and disposing of containers) needs a principal investigator or
+  senior researcher of the workgroup or a guest workgroup.
+- Managing the inventory (locations, imports, novel compounds, ChemInventory,
+  the audit export and the guest list) needs a principal investigator or
+  senior researcher of the workgroup itself. Otherwise 403.
 - Writes only accept JSON bodies. App-wide CSRF tokens are disabled, and a
   cross-site HTML form can't send JSON, so this is what stops forged requests.
   The CSV import has to accept a multipart file upload, which a form *can*
@@ -17,7 +22,7 @@ Errors are JSON (APIFlask) with a `message` the front end can show.
 
 import io
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict
+from typing import Any, Callable, Dict, Tuple
 
 from apiflask import abort
 from flask import Response, current_app, jsonify, request, send_file
@@ -32,6 +37,7 @@ from sources.services.cheminventory import (
     ChemInventoryValidationError,
 )
 from sources.services.inventory import InventoryNotFoundError, InventoryValidationError
+from sources.services.inventory_access import InventoryAccess
 from werkzeug.utils import secure_filename
 
 from ..utils import json_body
@@ -40,17 +46,44 @@ from . import inventory_api_bp
 EDITOR_ONLY_MESSAGE = (
     "Only principal investigators and senior researchers can change the inventory."
 )
+MANAGER_ONLY_MESSAGE = (
+    "Only principal investigators and senior researchers of the workgroup that "
+    "owns this inventory can do this."
+)
 # Custom header the CSV import routes require, as their CSRF protection
 IMPORT_HEADER = "X-AI4Green-Request"
 IMPORT_HEADER_VALUE = "inventory-import"
 
 
+def _workgroup_access(
+    workgroup_name: str,
+) -> Tuple[models.WorkGroup, InventoryAccess]:
+    """
+    Gets the workgroup and what the current user may do with its inventory,
+    or 404 if they have no access to it.
+
+    The decorators in sources.decorators check membership too, but they flash
+    a message and redirect to the home page, which a JSON API can't use.
+
+    Args:
+        workgroup_name: The workgroup name from the URL.
+
+    Returns:
+        The workgroup and the user's access.
+    """
+    workgroup = services.workgroup.from_name(workgroup_name)
+    if workgroup is None:
+        abort(404)
+    access = services.inventory_access.get_access(workgroup)
+    if access is None:
+        abort(404)
+    return workgroup, access
+
+
 def _member_workgroup(workgroup_name: str) -> models.WorkGroup:
     """
-    Gets the workgroup if the current user is a member of it.
-
-    The decorators in sources.decorators make the same check, but they flash a
-    message and redirect to the home page, which a JSON API can't use.
+    Gets the workgroup if the current user can see its inventory, as a member
+    or a guest.
 
     Args:
         workgroup_name: The workgroup name from the URL.
@@ -58,18 +91,13 @@ def _member_workgroup(workgroup_name: str) -> models.WorkGroup:
     Returns:
         The workgroup.
     """
-    workgroup = services.workgroup.from_name(workgroup_name)
-    if (
-        workgroup is None
-        or services.workgroup.get_user_type(workgroup_name, current_user) is None
-    ):
-        abort(404)
+    workgroup, _ = _workgroup_access(workgroup_name)
     return workgroup
 
 
 def _editor_workgroup(workgroup_name: str) -> models.WorkGroup:
     """
-    Gets the workgroup if the current user may change its inventory.
+    Gets the workgroup if the current user may use stock in its inventory.
 
     Args:
         workgroup_name: The workgroup name from the URL.
@@ -77,9 +105,26 @@ def _editor_workgroup(workgroup_name: str) -> models.WorkGroup:
     Returns:
         The workgroup.
     """
-    workgroup = _member_workgroup(workgroup_name)
-    if not services.inventory.can_edit(workgroup):
+    workgroup, access = _workgroup_access(workgroup_name)
+    if not access.can_edit_stock:
         abort(403, EDITOR_ONLY_MESSAGE)
+    return workgroup
+
+
+def _manager_workgroup(workgroup_name: str) -> models.WorkGroup:
+    """
+    Gets the workgroup if the current user may manage its inventory, which
+    only its own principal investigators and senior researchers can.
+
+    Args:
+        workgroup_name: The workgroup name from the URL.
+
+    Returns:
+        The workgroup.
+    """
+    workgroup, access = _workgroup_access(workgroup_name)
+    if not access.can_manage:
+        abort(403, MANAGER_ONLY_MESSAGE)
     return workgroup
 
 
@@ -252,7 +297,7 @@ def dispose_item(workgroup_name: str, item_id: int) -> Response:
 @login_required
 def add_location(workgroup_name: str) -> Response:
     """Adds a storage location."""
-    workgroup = _editor_workgroup(workgroup_name)
+    workgroup = _manager_workgroup(workgroup_name)
     data = json_body()
     location = _run(lambda: services.inventory.add_location(workgroup, data))
     return jsonify(services.inventory.serialise_location(location)), 201
@@ -264,7 +309,7 @@ def add_location(workgroup_name: str) -> Response:
 @login_required
 def edit_location(workgroup_name: str, location_id: int) -> Response:
     """Renames a location or changes its description."""
-    workgroup = _editor_workgroup(workgroup_name)
+    workgroup = _manager_workgroup(workgroup_name)
     data = json_body()
     location = _run(
         lambda: services.inventory.edit_location(workgroup, location_id, data)
@@ -278,7 +323,7 @@ def edit_location(workgroup_name: str, location_id: int) -> Response:
 @login_required
 def set_location_archived(workgroup_name: str, location_id: int) -> Response:
     """Archives or restores a location (`{"isArchived": true | false}`)."""
-    workgroup = _editor_workgroup(workgroup_name)
+    workgroup = _manager_workgroup(workgroup_name)
     data = json_body()
     location = _run(
         lambda: services.inventory.set_location_archived(workgroup, location_id, data)
@@ -296,7 +341,7 @@ def add_novel_compound(workgroup_name: str) -> Response:
     Adds a novel compound to one of the user's workbooks in this workgroup,
     validated as in the reaction table.
     """
-    workgroup = _editor_workgroup(workgroup_name)
+    workgroup = _manager_workgroup(workgroup_name)
     data = json_body()
     compound = _run(lambda: services.inventory.add_novel_compound(workgroup, data))
     return jsonify(compound), 201
@@ -319,7 +364,7 @@ def _import_csv(workgroup_name: str, save: bool) -> Dict[str, Any]:
     Returns:
         The import result from services.inventory_import.import_csv.
     """
-    workgroup = _editor_workgroup(workgroup_name)
+    workgroup = _manager_workgroup(workgroup_name)
     _require_import_header()
     file = request.files.get("file")
     workbook_id = request.form.get("workbookId")
@@ -378,7 +423,7 @@ def export_inventory(workgroup_name: str) -> Response:
     ledger always covers every container. A GET with no side effects, so it
     needs no CSRF protection.
     """
-    workgroup = _editor_workgroup(workgroup_name)
+    workgroup = _manager_workgroup(workgroup_name)
     include_archived = _bool_arg("includeArchived")
     exported_at = datetime.now(timezone.utc)
     content = services.inventory_export.export_inventory(
@@ -399,6 +444,48 @@ def export_inventory(workgroup_name: str) -> Response:
     )
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+# --- Sharing -----------------------------------------------------------------
+# Guest workgroups that can use this inventory (services.inventory_access).
+
+
+@inventory_api_bp.route("/<workgroup_name>/guests", methods=["GET"])
+@login_required
+def list_guests(workgroup_name: str) -> Response:
+    """Lists the workgroups the inventory is shared with."""
+    workgroup = _manager_workgroup(workgroup_name)
+    return jsonify(services.inventory_access.list_guests(workgroup))
+
+
+@inventory_api_bp.route("/<workgroup_name>/guests", methods=["POST"])
+@login_required
+def add_guest(workgroup_name: str) -> Response:
+    """Shares the inventory with another workgroup, `{"workgroup": <name>}`."""
+    workgroup = _manager_workgroup(workgroup_name)
+    data = json_body()
+    guest = _run(lambda: services.inventory_access.add_guest(workgroup, data))
+    return jsonify(guest), 201
+
+
+@inventory_api_bp.route(
+    "/<workgroup_name>/guests/<int:guest_workgroup_id>", methods=["DELETE"]
+)
+@login_required
+def remove_guest(workgroup_name: str, guest_workgroup_id: int) -> Response:
+    """
+    Stops sharing the inventory with a guest workgroup. The owner's managers
+    can remove any guest, and a guest's principal investigators and senior
+    researchers can remove their own workgroup, to leave.
+    """
+    workgroup = _member_workgroup(workgroup_name)
+    share = _run(
+        lambda: services.inventory_access.get_share(workgroup, guest_workgroup_id)
+    )
+    if not services.inventory_access.can_remove_guest(workgroup, share):
+        abort(403, MANAGER_ONLY_MESSAGE)
+    services.inventory_access.remove_guest(workgroup, share)
+    return Response(status=204)
 
 
 # --- ChemInventory -----------------------------------------------------------
@@ -438,7 +525,7 @@ def save_cheminventory_connection(workgroup_name: str) -> Response:
     Connects ChemInventory with an API token (`{"token": ...}`), or replaces
     the token. The token is checked with ChemInventory before it's saved.
     """
-    workgroup = _editor_workgroup(workgroup_name)
+    workgroup = _manager_workgroup(workgroup_name)
     data = json_body()
     _run_cheminventory(
         lambda: services.cheminventory.save_connection(workgroup, data),
@@ -457,6 +544,6 @@ def delete_cheminventory_connection(workgroup_name: str) -> Response:
     cross-site DELETE needs a CORS preflight, which this app never allows, so
     another site can't send it.
     """
-    workgroup = _editor_workgroup(workgroup_name)
+    workgroup = _manager_workgroup(workgroup_name)
     _run_cheminventory(lambda: services.cheminventory.delete_connection(workgroup))
     return jsonify({"message": "ChemInventory disconnected"})

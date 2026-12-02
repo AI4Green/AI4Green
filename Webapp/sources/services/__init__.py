@@ -17,6 +17,7 @@ from . import (
     integration_history,
     interactive,
     inventory,
+    inventory_access,
     inventory_export,
     inventory_import,
     inventory_ledger,

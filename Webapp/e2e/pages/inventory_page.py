@@ -178,6 +178,35 @@ class InventoryPage(BasePage):
             dialog.get_by_role("button", name="Download").click()
         return download_info.value
 
+    def share_with(self, workgroup: str) -> None:
+        """
+        Share the inventory with another workgroup with "Share".
+
+        Args:
+            workgroup: Name of the workgroup to share with.
+        """
+        self.page.get_by_role("button", name="Share", exact=True).click()
+        dialog = self.dialog("Share inventory")
+        dialog.get_by_label("Workgroup name").fill(workgroup)
+        dialog.get_by_role("button", name="Share", exact=True).click()
+
+    def stop_sharing_with(self, workgroup: str) -> None:
+        """
+        Remove a guest workgroup in the "Share inventory" dialog, opening it if needed.
+
+        Args:
+            workgroup: Name of the guest workgroup.
+        """
+        dialog = self.dialog("Share inventory")
+        if not dialog.is_visible():
+            self.page.get_by_role("button", name="Share", exact=True).click()
+        dialog.get_by_role("button", name=f"Stop sharing with {workgroup}").click()
+
+    @property
+    def inventory_switcher(self) -> Locator:
+        """The dropdown for switching to another inventory, shown when there's more than one."""
+        return self.page.get_by_label("Inventory", exact=True)
+
     def show_archived(self) -> None:
         """Tick "Show archived" so archived containers are listed too."""
         self.page.get_by_text("Show archived", exact=True).click()

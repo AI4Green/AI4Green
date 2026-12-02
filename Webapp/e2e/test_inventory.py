@@ -15,6 +15,8 @@ from typing import Callable
 from e2e.pages.inventory_page import InventoryPage
 from e2e.pages.locations_page import LocationsPage
 from e2e.seed_data import (
+    GUEST_PI_USERNAME,
+    GUEST_WORKGROUP,
     INVENTORY_LOCATION,
     INVENTORY_OTHER_LOCATION,
     INVENTORY_WORKGROUP,
@@ -197,3 +199,38 @@ def test_standard_member_cannot_export(
 
     expect(inventory.heading).to_be_visible()
     expect(page.get_by_role("button", name="Export", exact=True)).to_have_count(0)
+
+
+def test_pi_shares_inventory_with_guest_workgroup(
+    logged_in_page: Page,
+    log_in_as: Callable[[str, str], Page],
+    inventory_container: str,
+) -> None:
+    """
+    The PI shares the inventory with another workgroup, whose PI switches to it
+    and uses its stock but can't manage it. Removing the guest ends the share.
+    """
+    owner = InventoryPage(logged_in_page)
+    owner.goto(INVENTORY_WORKGROUP)
+    owner.share_with(GUEST_WORKGROUP)
+    expect(owner.toast(f"Shared with {GUEST_WORKGROUP}")).to_be_visible()
+    expect(owner.dialog("Share inventory")).to_contain_text(GUEST_WORKGROUP)
+
+    guest_page = log_in_as(GUEST_PI_USERNAME, ROLE_USER_PASSWORD)
+    guest = InventoryPage(guest_page)
+    guest.goto(GUEST_WORKGROUP)
+    guest.inventory_switcher.select_option(INVENTORY_WORKGROUP)
+
+    expect(guest_page.get_by_text(f"by {INVENTORY_WORKGROUP}")).to_be_visible()
+    guest.expand_compound(STOCKED_COMPOUND_NAME)
+    guest.adjust_container(inventory_container, quantity="250", notes="Used by guest")
+    expect(guest.toast("Quantity updated")).to_be_visible()
+    expect(guest.container_row(inventory_container)).to_contain_text("250 mL")
+    for action in ("Share", "Export", "Import CSV"):
+        expect(guest_page.get_by_role("button", name=action, exact=True)).to_have_count(
+            0
+        )
+
+    owner.stop_sharing_with(GUEST_WORKGROUP)
+    expect(owner.toast(f"Stopped sharing with {GUEST_WORKGROUP}")).to_be_visible()
+    expect(owner.dialog("Share inventory")).to_contain_text("isn't shared with anyone")

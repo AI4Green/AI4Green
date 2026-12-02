@@ -106,7 +106,8 @@ const CompoundCard = ({ compound, action }) => {
  * @param {object} props.lookup The lookup state.
  * @param {(compound: object) => void} props.onSelect Choose a compound.
  * @param {(name: string) => void} props.onSearch Search for a suggested name.
- * @param {(cas: string) => void} props.onAddNew Start adding a new compound.
+ * @param {(cas: string) => void} [props.onAddNew] Start adding a new compound.
+ *   Without it, new compounds can't be added (e.g. for guest workgroups).
  */
 const LookupResult = ({ lookup, onSelect, onSearch, onAddNew }) => {
   switch (lookup.state) {
@@ -143,9 +144,15 @@ const LookupResult = ({ lookup, onSelect, onSearch, onAddNew }) => {
             No compound with CAS number <Text as="b">{lookup.cas}</Text> was
             found.
           </Text>
-          <InvButton onClick={() => onAddNew(lookup.cas)}>
-            Add as new compound
-          </InvButton>
+          {onAddNew ? (
+            <InvButton onClick={() => onAddNew(lookup.cas)}>
+              Add as new compound
+            </InvButton>
+          ) : (
+            <Muted>
+              Only the workgroup that owns this inventory can add new compounds.
+            </Muted>
+          )}
         </Flex>
       );
     case "not_found":
@@ -155,7 +162,9 @@ const LookupResult = ({ lookup, onSelect, onSearch, onAddNew }) => {
             No exact match.{" "}
             {lookup.suggestions.length > 0
               ? "Did you mean one of these?"
-              : "Try the CAS number instead, which also lets you add a new compound."}
+              : onAddNew
+              ? "Try the CAS number instead, which also lets you add a new compound."
+              : "Try the CAS number instead."}
           </Text>
           {lookup.suggestions.map((name) => (
             <LinkButton
@@ -179,7 +188,8 @@ const LookupResult = ({ lookup, onSelect, onSearch, onAddNew }) => {
  * @param {object} props
  * @param {string} props.workgroupName The workgroup adding stock.
  * @param {object[]} props.compounds The workgroup's WorkgroupCompounds.
- * @param {(cas: string) => void} props.onAddNew Opens the new compound form.
+ * @param {(cas: string) => void} [props.onAddNew] Opens the new compound form.
+ *   Leave it out when the user can't add new compounds.
  */
 export const CompoundLookup = ({ workgroupName, compounds, onAddNew }) => {
   const { inventory } = useBackendApi();

@@ -57,6 +57,8 @@ const schema = object({
  * @param {object[]} props.locations The workgroup's locations.
  * @param {object[]} props.workbooks The workgroup's workbooks, as `{ id, name }`.
  * @param {object} [props.workgroupCompound] The compound to add a container of.
+ * @param {boolean} [props.canAddNewCompound] Whether the user can add compounds
+ *   that aren't in the database, which guest workgroups can't.
  * @param {() => void} props.onClose Closes the modal.
  */
 export const AddStockModal = ({
@@ -65,6 +67,7 @@ export const AddStockModal = ({
   locations,
   workbooks,
   workgroupCompound,
+  canAddNewCompound = true,
   onClose,
 }) => {
   const { inventory } = useBackendApi();
@@ -147,7 +150,7 @@ export const AddStockModal = ({
             <CompoundLookup
               workgroupName={workgroupName}
               compounds={compounds}
-              onAddNew={setNewCompoundCas}
+              onAddNew={canAddNewCompound ? setNewCompoundCas : undefined}
             />
           )}
 
