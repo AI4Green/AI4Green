@@ -174,9 +174,17 @@
 {#                                    </button>#}
                                 </div>
                                 <div class="subsection-body" id="reaction-methods-list">
-                                    <p class="empty-placeholder">Coming soon...</p>
+                                    <div
+                                        class="method-form-root"
+                                        data-react-root
+                                        data-reaction-id="{{ reaction.reaction_id }}"
+                                        data-workgroup-name="{{ active_workgroup }}"
+                                        data-workbook-name="{{ active_workbook }}"
+                                    ></div>
                                 </div>
                             </div>
+
+                            {{ vite_entry("src/entries/method-form.jsx") }}
 
                             <!-- Workup -->
                             <div class="subsection-card" id="reaction-workup">

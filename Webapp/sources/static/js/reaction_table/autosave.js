@@ -423,6 +423,9 @@ function postReactionData(complete = "not complete") {
     },
     dataType: "json",
     success: async function (response) {
+      // the React cards on the page (e.g. the reaction method) show amounts from
+      // the reaction table, so tell them it has changed
+      document.dispatchEvent(new CustomEvent("reaction-table-saved"));
       if (complete === "complete") {
         if (
           response.feedback ===
