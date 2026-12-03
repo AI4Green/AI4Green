@@ -68,14 +68,9 @@ def mock_vite_manifest(monkeypatch):
             "css": ["assets/main-test.css"],
             "isEntry": True,
         },
-        "src/entries/coshh-form.jsx": {
-            "file": "assets/coshh-form-test.js",
-            "css": ["assets/coshh-form-test.css"],
-            "isEntry": True,
-        },
-        "src/entries/workup-form.jsx": {
-            "file": "assets/workup-form-test.js",
-            "css": ["assets/workup-form-test.css"],
+        "src/entries/reaction-page.jsx": {
+            "file": "assets/reaction-page-test.js",
+            "css": ["assets/reaction-page-test.css"],
             "isEntry": True,
         },
     }

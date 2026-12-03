@@ -150,7 +150,6 @@
                         </div>
                     </div>
                 </div>
-                {{ vite_entry("src/entries/coshh-form.jsx") }}
 
 
                 <!-- ===================== REACTION NOTES ===================== -->
@@ -387,6 +386,12 @@
     </div>
 </div>
 <!--end of page contents-->
+
+<!-- One React root for the whole page: it portals each React widget (e.g. the
+     COSHH form) into its mount point above, so there is one ChakraProvider and
+     each toast is shown once. -->
+<div id="reaction-page-react-root" hidden></div>
+{{ vite_entry("src/entries/reaction-page.jsx") }}
 
 <div id="blank-addendum" style="display: none">
     <div id="addendum-card-x-" class="card mb-4">
