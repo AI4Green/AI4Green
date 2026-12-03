@@ -33,6 +33,32 @@ def test_inventory_opens_from_workgroup_page(logged_in_page: Page) -> None:
     expect(inventory.compound_row(STOCKED_COMPOUND_NAME)).to_be_visible()
 
 
+def test_compound_structure_previews(logged_in_page: Page) -> None:
+    """
+    Hovering over a compound's name shows its structure, and expanding the
+    compound shows it next to the containers.
+    """
+    inventory = InventoryPage(logged_in_page)
+    inventory.goto(INVENTORY_WORKGROUP)
+    images = inventory.structure_images(STOCKED_COMPOUND_NAME)
+    expect(images).to_have_count(0)
+
+    inventory.compound_name(STOCKED_COMPOUND_NAME).hover()
+    expect(images.first).to_be_visible()
+    # the backend drew it, rather than the "No structure available" fallback
+    expect(images.first).to_have_js_property("complete", True)
+    assert images.first.evaluate("image => image.naturalWidth") > 0
+
+    logged_in_page.mouse.move(0, 0)
+    inventory.expand_compound(STOCKED_COMPOUND_NAME)
+    # the popover is rendered outside the table, so this is the expanded row's drawing
+    expect(
+        logged_in_page.get_by_role("cell").get_by_role(
+            "img", name=f"Structure of {STOCKED_COMPOUND_NAME}"
+        )
+    ).to_be_visible()
+
+
 def test_pi_adds_location(logged_in_page: Page) -> None:
     """The PI adds a storage location, which is then listed as active and empty."""
     location = "E2E Fridge"
