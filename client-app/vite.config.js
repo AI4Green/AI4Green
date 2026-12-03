@@ -14,7 +14,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: path.resolve(__dirname, "index.html"),
-        coshhForm: path.resolve(__dirname, "src/entries/coshh-form.jsx"),
+        reactionPage: path.resolve(__dirname, "src/entries/reaction-page.jsx"),
       },
     },
   },
