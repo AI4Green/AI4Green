@@ -23,3 +23,4 @@ Pubchem-update
 pytest-coverage.txt
 .coverage
 /.mypy_cache/
+node_modules
