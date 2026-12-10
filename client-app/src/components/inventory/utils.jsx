@@ -1,5 +1,32 @@
 export const EXPIRY_WARNING_DAYS = 30;
 
+/**
+ * Saves a Blob as a file through the browser's download prompt.
+ * @param {Blob} blob The file contents.
+ * @param {string} fileName The suggested file name.
+ */
+export function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  // revoke after the click has started the download
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/**
+ * Reads the file name from a Content-Disposition header, e.g.
+ * `attachment; filename=Lab-inventory-20261202-1130.zip`.
+ * @param {string | null} header The header value.
+ * @param {string} fallback The name to use if the header doesn't give one.
+ * @returns {string} The file name.
+ */
+export function attachmentFileName(header, fallback) {
+  const match = /filename="?([^";]+)"?/i.exec(header ?? "");
+  return match ? match[1].trim() : fallback;
+}
+
 // digits-digits-check digit, e.g. 67-64-1 or 1310-73-2; matches the backend's
 // CAS regex, which doesn't allow a leading zero
 export const CAS_PATTERN = /^[1-9]\d{1,6}-\d{2}-\d$/;

@@ -106,6 +106,21 @@ export const getInventoryApi = ({ api }) => ({
       .json(),
 
   /**
+   * Download the inventory for an external audit: a zip of containers.csv,
+   * ledger.csv and a README. Only principal investigators and senior
+   * researchers can export (403 otherwise).
+   * @param {string} workgroupName The workgroup.
+   * @param {{ includeArchived: boolean }} options Whether containers.csv also
+   *   lists disposed and archived containers. The ledger always covers them.
+   * @returns {Promise<Response>} The response, so the caller can read the
+   *   zip and its file name.
+   */
+  exportInventory: (workgroupName, { includeArchived }) =>
+    api.get(`${workgroupPath(workgroupName)}/export`, {
+      searchParams: { includeArchived: String(Boolean(includeArchived)) },
+    }),
+
+  /**
    * Find the workgroup's compounds matching a drawn structure. Read-only; it's
    * a POST because a structure can be too long for a URL.
    * @param {string} workgroupName The workgroup.
