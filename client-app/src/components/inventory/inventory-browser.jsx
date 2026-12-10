@@ -37,7 +37,8 @@ const INITIAL_FILTERS = {
  * Summary figures, filters and a paged table of the AI4Green inventory's
  * compounds or containers.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup, for structure searches.
+ * @param {string} props.workgroupName The workgroup, for structure searches
+ *   and structure drawings.
  * @param {object[]} props.compounds Compounds, each with containers in `items`.
  * @param {boolean} [props.canEdit] Show the actions that change stock.
  * @param {(action: string, item: object) => void} [props.onItemAction]
@@ -193,6 +194,7 @@ export default function InventoryBrowser({
           <>
             {view === "compound" ? (
               <CompoundTable
+                workgroupName={workgroupName}
                 rows={pageList}
                 canEdit={canEdit}
                 onItemAction={onItemAction}

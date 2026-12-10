@@ -33,9 +33,11 @@ from . import (
     reaction_table,
     requests,
     retrosynthesis,
+    sections,
     solvent,
     solvent_surfer,
     spa,
+    structure_image,
     structure_search,
     summary,
     sustainability,
@@ -45,4 +47,6 @@ from . import (
     utils,
     workbook,
     workgroup,
+    workup,
+    workup_steps,
 )
