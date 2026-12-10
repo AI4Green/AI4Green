@@ -51,7 +51,7 @@ from .reaction_approval_request import (
 from .reaction_data_file import ReactionDataFile
 from .reaction_note import ReactionNote
 from .retrosynthesis import Retrosynthesis
-from .role import Role
+from .role import Role, SiteRole
 from .section import Section
 from .select_field_options import SelectFieldOptions
 from .solvent import Solvent

@@ -94,7 +94,7 @@ def confirm_delete_profile() -> Response:
                     db.session.query(models.Person)
                     .join(models.User)
                     .join(models.Role)
-                    .filter(models.Role.name == "Admin")
+                    .filter(models.Role.name == models.SiteRole.SITE_ADMIN.value)
                     .all()
                 )
                 for admin in admins:

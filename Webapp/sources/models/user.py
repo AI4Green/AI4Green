@@ -7,6 +7,7 @@ from sources.extensions import db
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .base import Model
+from .role import Role, SiteRole
 
 
 class User(Model, UserMixin):
@@ -33,7 +34,10 @@ class User(Model, UserMixin):
         db.ForeignKey("Role.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
-        default=2,
+        # looked up by name: role ids depend on the order the rows were inserted
+        default=sa.select(Role.id)
+        .where(Role.name == SiteRole.STANDARD.value)
+        .scalar_subquery(),
     )
     person = db.Column(db.ForeignKey("Person.id"), nullable=False, index=True)
     hazard_colors = db.Column(

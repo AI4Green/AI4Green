@@ -169,7 +169,7 @@ def create_workgroup() -> Response:
         admins = (
             db.session.query(models.User)
             .join(models.Role)
-            .filter(models.Role.name == "Admin")
+            .filter(models.Role.name == models.SiteRole.SITE_ADMIN.value)
             .all()
         )
         for admin in admins:

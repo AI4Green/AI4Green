@@ -4,7 +4,7 @@ from typing import Any, Callable, Union
 from apiflask import abort
 from flask import Response, flash, redirect, request, url_for
 from flask_login import current_user
-from sources import services
+from sources import models, services
 from sources.auxiliary import get_workbooks, get_workgroups
 
 
@@ -161,15 +161,12 @@ def workbook_member_required(f: Callable[..., Response]) -> Callable[..., Respon
     return decorated_function
 
 
-ADMIN_ROLE = "Admin"
-
-
 def _has_site_role(role_name: str) -> bool:
     """
     Whether the current user is logged in and holds the given site-wide role.
 
     Args:
-        role_name: The Role.name to check for, e.g. "Admin".
+        role_name: The Role.name to check for, e.g. SiteRole.SITE_ADMIN.value.
 
     Returns:
         True if the user is logged in with that role, False otherwise (including
@@ -195,7 +192,7 @@ def admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
 
     @wraps(f)
     def decorated_function(*args: Any, **kwargs: Any):
-        if not _has_site_role(ADMIN_ROLE):
+        if not _has_site_role(models.SiteRole.SITE_ADMIN.value):
             flash("You do not have permission to view this page")
             return redirect(url_for("main.index"))
         return f(*args, **kwargs)
@@ -216,7 +213,7 @@ def hs_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
 
     @wraps(f)
     def decorated_function(*args: Any, **kwargs: Any):
-        if not _has_site_role(services.templates.HS_ADMIN_ROLE):
+        if not services.templates.is_hs_admin():
             flash("You do not have permission to view this page")
             return redirect(url_for("main.index"))
         return f(*args, **kwargs)
@@ -224,16 +221,16 @@ def hs_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
     return decorated_function
 
 
-def _api_role_required(role_name: str) -> Callable:
+def _api_permission_required(is_permitted: Callable[[], bool]) -> Callable:
     """
-    Builds a decorator for JSON API routes that requires a site-wide role.
+    Builds a decorator for JSON API routes that requires a permission.
 
     Unlike the page decorators above, it does not flash a message and redirect,
     which a JSON client cannot follow. It aborts with a JSON error instead:
-    401 if the user is not logged in, 403 if they lack the role.
+    401 if the user is not logged in, 403 if they lack the permission.
 
     Args:
-        role_name: The Role.name the route requires.
+        is_permitted: Called for each request; True if the current user may proceed.
 
     Returns:
         The decorator.
@@ -244,7 +241,7 @@ def _api_role_required(role_name: str) -> Callable:
         def decorated_function(*args: Any, **kwargs: Any):
             if not current_user.is_authenticated:
                 abort(401)
-            if not _has_site_role(role_name):
+            if not is_permitted():
                 abort(403, "You do not have permission to do this.")
             return f(*args, **kwargs)
 
@@ -255,19 +252,21 @@ def _api_role_required(role_name: str) -> Callable:
 
 def api_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
     """
-    Decorates a JSON API route so only site Admins can call it.
+    Decorates a JSON API route so only Site Admins can call it.
 
     Returns:
-        f, wrapped to abort with 401 if not logged in or 403 if not an Admin.
+        f, wrapped to abort with 401 if not logged in or 403 if not a Site Admin.
     """
-    return _api_role_required(ADMIN_ROLE)(f)
+    return _api_permission_required(
+        lambda: _has_site_role(models.SiteRole.SITE_ADMIN.value)
+    )(f)
 
 
 def api_hs_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
     """
-    Decorates a JSON API route so only H&S Admins can call it.
+    Decorates a JSON API route so only H&S Admins (of any institution) can call it.
 
     Returns:
         f, wrapped to abort with 401 if not logged in or 403 if not an H&S Admin.
     """
-    return _api_role_required(services.templates.HS_ADMIN_ROLE)(f)
+    return _api_permission_required(services.templates.is_hs_admin)(f)
