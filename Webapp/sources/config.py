@@ -192,15 +192,19 @@ class TestConfig(BaseConfig):
     DEBUG = True
     LIVESERVER_PORT = 8943
     LOGIN_DISABLED = False
+    # The test fixtures call db.drop_all(), which drops the tables of every bind
+    # below. None of them may default to a database the app itself uses (see
+    # DevConfig): each defaults to the testdb container or a test-only file.
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "TEST_DATABASE_URL",
         "postgresql://postgres:postgres@localhost:5433/ai4greentest",
     )
     SQLALCHEMY_BINDS = {
-        "update": "sqlite:///temp_update.sqlite",
+        "update": "sqlite:///temp_update_test.sqlite",
+        # the audit log table shares the test database, as in CI
         "audit_log": os.getenv(
             "TEST_AUDIT_LOG_DATABASE_URL",
-            "postgresql://postgres:postgres@localhost:5434/ai4gauditlog",
+            "postgresql://postgres:postgres@localhost:5433/ai4greentest",
         ),
     }
 
