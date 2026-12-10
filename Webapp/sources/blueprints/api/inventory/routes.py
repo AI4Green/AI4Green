@@ -410,12 +410,6 @@ def export_inventory(workgroup_name: str) -> Response:
     content = services.inventory_export.export_inventory(
         workgroup, current_user, include_archived, exported_at
     )
-    current_app.logger.info(
-        "Inventory export: workgroup %s by user %s (archived included: %s)",
-        workgroup.id,
-        current_user.id,
-        include_archived,
-    )
     file_name = secure_filename(workgroup.name) or "workgroup"
     response = send_file(
         io.BytesIO(content),
