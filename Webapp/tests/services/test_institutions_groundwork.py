@@ -5,6 +5,7 @@ and /api/users/me reports the site role.
 """
 
 from datetime import datetime
+from typing import Optional
 
 import pytest
 from apiflask.exceptions import HTTPError
@@ -16,17 +17,28 @@ from sources import models, services
 from sources.blueprints.admin_dashboard.routes import handle_new_workgroup_request
 from sources.decorators import admin_required, api_admin_required, api_hs_admin_required
 from sources.extensions import db
-from sources.models.institution import DEFAULT_INSTITUTION_NAME
 from sources.services.data_export.requests import NewRequest
 from sources.services.reaction import ReactionApprovalRequestSubmission
 from tests.populate_database import add_test_user
 from tests.utils import login, main_test_person
 
 PASSWORD = "groundwork_pw"
+STANDARD = models.SiteRole.STANDARD
+SITE_ADMIN = models.SiteRole.SITE_ADMIN
+HS_ADMIN = models.InstitutionRole.HS_ADMIN
+INST_ADMIN = models.InstitutionRole.ADMIN
 
 
-def _add_user_with_role(app: Flask, username: str, role_name: str) -> models.Person:
-    """Adds a verified user holding the given site role, unless one already exists."""
+def _add_user_with_role(
+    app: Flask,
+    username: str,
+    site_role: models.SiteRole = models.SiteRole.STANDARD,
+    institution_role: Optional[models.InstitutionRole] = None,
+) -> models.Person:
+    """
+    Adds a verified user, unless one already exists, with the given site role and,
+    optionally, a role in the Default Institution.
+    """
     with app.app_context():
         user = services.user.from_email(f"{username}@test.com")
         if user is None:
@@ -38,11 +50,19 @@ def _add_user_with_role(app: Flask, username: str, role_name: str) -> models.Per
                 verified=True,
             )
             user = services.user.from_email(f"{username}@test.com")
-        # the test seed only has Admin and Standard; H&S Admin comes from a migration
-        role = db.session.query(models.Role).filter(
-            models.Role.name == role_name
-        ).first() or models.Role.create(name=role_name, role_description=role_name)
-        user.role = role.id
+        user.role = (
+            db.session.query(models.Role)
+            .filter(models.Role.name == site_role.value)
+            .one()
+            .id
+        )
+        if institution_role is not None and not user.Person.institution_memberships:
+            services.institutions.add_membership(
+                user.Person,
+                services.institutions.get_default_institution(),
+                role=institution_role,
+                commit=False,
+            )
         db.session.commit()
         return user.Person
 
@@ -70,8 +90,8 @@ def _other_institution_workgroup(name: str) -> models.WorkGroup:
 
 def test_default_institution_is_seeded(app: Flask):
     with app.app_context():
-        assert services.workgroup.get_default_institution().name == (
-            DEFAULT_INSTITUTION_NAME
+        assert services.institutions.get_default_institution().name == (
+            models.DEFAULT_INSTITUTION_NAME
         )
 
 
@@ -108,7 +128,9 @@ def test_reaction_approval_request_uses_workgroup_institution(app: Flask):
         assert submission.reaction_approval_request.institution == (
             workgroup.institution
         )
-        assert workgroup.institution != services.workgroup.get_default_institution().id
+        assert (
+            workgroup.institution != services.institutions.get_default_institution().id
+        )
 
 
 def test_data_export_request_uses_workgroup_institution(app: Flask):
@@ -139,7 +161,7 @@ def no_side_effects(mocker: MockFixture):
 def test_create_workgroup_uses_default_institution_and_blocks_second_pending(
     app: Flask, client: FlaskClient, no_side_effects
 ):
-    _add_user_with_role(app, "groundwork_pi", "Standard")
+    _add_user_with_role(app, "groundwork_pi")
     login(client, "groundwork_pi", PASSWORD)
 
     form = {"workgroup": "Groundwork First", "info": "Research", "submit": True}
@@ -147,7 +169,9 @@ def test_create_workgroup_uses_default_institution_and_blocks_second_pending(
 
     with app.app_context():
         workgroup = services.workgroup.from_name("Groundwork First")
-        assert workgroup.institution == services.workgroup.get_default_institution().id
+        assert (
+            workgroup.institution == services.institutions.get_default_institution().id
+        )
         assert workgroup.approved is False
 
     # the first workgroup is still pending, so a second one is refused
@@ -171,7 +195,7 @@ def test_handle_workgroup_request_approve_then_reports_already_considered(
     app: Flask, no_side_effects
 ):
     with app.test_request_context():
-        institution = services.workgroup.get_default_institution()
+        institution = services.institutions.get_default_institution()
         workgroup = models.WorkGroup.create(
             name="Groundwork Request WG",
             institution=institution.id,
@@ -203,7 +227,9 @@ def test_handle_workgroup_request_approve_then_reports_already_considered(
 def test_handle_workgroup_request_unknown(app: Flask):
     with app.test_request_context():
         assert (
-            handle_new_workgroup_request(DEFAULT_INSTITUTION_NAME, "No Such WG", "deny")
+            handle_new_workgroup_request(
+                models.DEFAULT_INSTITUTION_NAME, "No Such WG", "deny"
+            )
             == "This request could not be found"
         )
 
@@ -229,20 +255,26 @@ def test_api_role_decorators_return_401_when_anonymous(app: Flask, decorator):
 
 
 @pytest.mark.parametrize(
-    "username, role_name, decorator, expected_status",
+    "username, site_role, institution_role, decorator, expected_status",
     [
-        ("groundwork_standard", "Standard", api_admin_required, 403),
-        ("groundwork_standard", "Standard", api_hs_admin_required, 403),
-        ("groundwork_admin", "Admin", api_admin_required, 200),
-        ("groundwork_admin", "Admin", api_hs_admin_required, 403),
-        ("groundwork_hs_admin", "H&S Admin", api_hs_admin_required, 200),
-        ("groundwork_hs_admin", "H&S Admin", api_admin_required, 403),
+        ("groundwork_standard", STANDARD, None, api_admin_required, 403),
+        ("groundwork_standard", STANDARD, None, api_hs_admin_required, 403),
+        ("groundwork_admin", SITE_ADMIN, None, api_admin_required, 200),
+        ("groundwork_admin", SITE_ADMIN, None, api_hs_admin_required, 403),
+        ("groundwork_hs_admin", STANDARD, HS_ADMIN, api_hs_admin_required, 200),
+        ("groundwork_hs_admin", STANDARD, HS_ADMIN, api_admin_required, 403),
+        ("groundwork_inst_admin", STANDARD, INST_ADMIN, api_hs_admin_required, 200),
     ],
 )
 def test_api_role_decorators_by_role(
-    app: Flask, username: str, role_name: str, decorator, expected_status: int
+    app: Flask,
+    username: str,
+    site_role: models.SiteRole,
+    institution_role: Optional[models.InstitutionRole],
+    decorator,
+    expected_status: int,
 ):
-    _add_user_with_role(app, username, role_name)
+    _add_user_with_role(app, username, site_role, institution_role)
     with app.test_request_context():
         login_user(services.user.from_email(f"{username}@test.com"))
         try:
@@ -256,14 +288,14 @@ def test_api_role_decorators_by_role(
 
 
 @pytest.mark.parametrize(
-    "username, role_name",
-    [("groundwork_me_admin", "Admin"), ("groundwork_me_standard", "Standard")],
+    "username, site_role",
+    [("groundwork_me_admin", SITE_ADMIN), ("groundwork_me_standard", STANDARD)],
 )
 def test_me_returns_site_role(
-    app: Flask, client: FlaskClient, username: str, role_name: str
+    app: Flask, client: FlaskClient, username: str, site_role: models.SiteRole
 ):
-    _add_user_with_role(app, username, role_name)
+    _add_user_with_role(app, username, site_role)
     login(client, username, PASSWORD)
     response = client.get("/api/users/me")
     assert response.status_code == 200
-    assert response.json["role"] == role_name
+    assert response.json["role"] == site_role.value

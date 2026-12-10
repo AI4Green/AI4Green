@@ -70,7 +70,7 @@ def add_workgroup(
         principal_investigator = [db.session.query(models.Person).first()]
     workgroup = models.WorkGroup.create(
         name=name,
-        institution=services.workgroup.get_default_institution().id,
+        institution=services.institutions.get_default_institution().id,
         principal_investigator=principal_investigator,
         senior_researcher=senior_researcher or [],
         standard_member=standard_member or [],
