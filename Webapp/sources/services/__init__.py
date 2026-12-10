@@ -36,6 +36,7 @@ from . import (
     solvent,
     solvent_surfer,
     spa,
+    structure_image,
     structure_search,
     summary,
     sustainability,
