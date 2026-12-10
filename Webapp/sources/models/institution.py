@@ -1,10 +1,19 @@
+from enum import Enum
+
+import sqlalchemy as sa
 from sources.extensions import db
 
 from .base import Model
 
-# The one institution every workgroup is created in until institutions become
-# self-service. Only services.workgroup.get_default_institution() looks it up.
-DEFAULT_INSTITUTION_NAME = "Test User Institution"
+# The institution every user belongs to, and the one new workgroups are created
+# in. It is found by its is_default flag; the name is only used when seeding it.
+DEFAULT_INSTITUTION_NAME = "Default Institution"
+
+
+class InstitutionStatus(Enum):
+    PENDING = "PENDING"
+    ACTIVE = "ACTIVE"
+    ARCHIVED = "ARCHIVED"
 
 
 class Institution(Model):
@@ -13,3 +22,58 @@ class Institution(Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.Text, nullable=False, unique=True)
     time_of_creation = db.Column(db.DateTime)
+    updated_at = db.Column(db.DateTime)
+    created_by = db.Column(
+        db.Integer, db.ForeignKey("Person.id", ondelete="SET NULL"), nullable=True
+    )
+    status = db.Column(
+        db.Enum(InstitutionStatus),
+        nullable=False,
+        default=InstitutionStatus.ACTIVE,
+        server_default=InstitutionStatus.ACTIVE.name,
+    )
+    # only one institution may have this set (see uq_Institution_is_default)
+    is_default = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=sa.false()
+    )
+
+    creator = db.relationship("Person", foreign_keys=[created_by])
+    memberships = db.relationship(
+        "InstitutionMembership",
+        back_populates="institution",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+def normalised_name_expression(name_column):
+    """
+    The SQL form of the name normalisation also used for workgroup names
+    (services.utils.remove_spaces_and_dashes, compared case-insensitively):
+    spaces and dashes removed, lower-cased.
+
+    Args:
+        name_column: The name column or expression to normalise.
+
+    Returns:
+        A SQL expression.
+    """
+    return sa.func.lower(
+        sa.func.replace(sa.func.replace(name_column, " ", ""), "-", "")
+    )
+
+
+# Two institutions may not have the same name once normalised, e.g.
+# "University of X" and "university-of-x".
+db.Index(
+    "uq_Institution_normalised_name",
+    normalised_name_expression(Institution.name),
+    unique=True,
+)
+# At most one default institution.
+db.Index(
+    "uq_Institution_is_default",
+    Institution.is_default,
+    unique=True,
+    postgresql_where=Institution.is_default,
+)
