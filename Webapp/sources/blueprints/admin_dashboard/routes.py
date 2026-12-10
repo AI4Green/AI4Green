@@ -70,6 +70,7 @@ def admin_dashboard(
 
 
 @admin_dashboard_bp.route("/admin_delete_user/<user_id>", methods=["GET", "POST"])
+@login_required
 @admin_required
 @admin_dashboard_bp.doc(
     security="sessionAuth",
@@ -118,28 +119,54 @@ def handle_new_workgroup_request(
 
     new_workgroup_request = (
         db.session.query(models.WorkGroupRequest)
-        .join(models.WorkGroup)
+        .join(models.Institution)
         .filter(models.Institution.name == request_institution)
         .filter(models.WorkGroupRequest.name == request_name)
         .first()
     )
+    if new_workgroup_request is None:
+        return "This request could not be found"
     if new_workgroup_request.status == "inactive":
-        message = "This request has already been considered"
-    else:
-        message = "This request has not yet been considered"
-        # set the request to inactive now it has been responded to
-        new_workgroup_request.status = "inactive"
-        approval_workgroup = new_workgroup_request.WorkGroup
+        return "This request has already been considered"
 
-        if decision == "deny":
+    message = "This request has not yet been considered"
+    # set the request to inactive now it has been responded to
+    new_workgroup_request.status = "inactive"
+    approval_workgroup = new_workgroup_request.WorkGroup
+
+    if decision == "deny":
+        notification = models.Notification(
+            person=new_workgroup_request.principal_investigator,
+            type="Your Request to Create a Workgroup",
+            info="Your Workgroup request for "
+            + new_workgroup_request.name
+            + " at "
+            + new_workgroup_request.Institution.name
+            + " has been denied.",
+            time=datetime.now(),
+            status="active",
+            wg="",
+            wb="",
+            wg_request="",
+        )
+        db.session.add(notification)
+        services.email_services.send_notification(new_workgroup_request.pi)
+        message = "This request has been denied and workgroup removed"
+        db.session.delete(approval_workgroup)
+    if decision == "approve":
+        # check if the workgroup has already been approved and if so return msg advising admin to check the db
+        if approval_workgroup.approved:
+            new_workgroup_request.status = "active"
+            message = "There was a problem with this request. Check the database for further details."
+        # expected behaviour is to follow the else block as workgroup shouldn't be in requests if it is approved
+        else:
+            # When request has been approved the PI receives a notification and the workgroup approval status is updated
             notification = models.Notification(
                 person=new_workgroup_request.principal_investigator,
                 type="Your Request to Create a Workgroup",
                 info="Your Workgroup request for "
                 + new_workgroup_request.name
-                + " at "
-                + new_workgroup_request.Institution.name
-                + " has been denied.",
+                + " has been approved.",
                 time=datetime.now(),
                 status="active",
                 wg="",
@@ -148,41 +175,8 @@ def handle_new_workgroup_request(
             )
             db.session.add(notification)
             services.email_services.send_notification(new_workgroup_request.pi)
-            message = "This request has been denied and workgroup removed"
-            db.session.delete(approval_workgroup)
-        if decision == "approve":
-            # check if the workgroup has already been approved and if so return msg advising admin to check the db
-            workgroup_already_approved = (
-                db.session.query(models.WorkGroup)
-                .filter(
-                    models.Institution.name == new_workgroup_request.Institution.name
-                )
-                .filter(models.WorkGroup == new_workgroup_request.name)
-                .filter(models.WorkGroup.approved is True)
-                .first()
-            )
-            if workgroup_already_approved:
-                new_workgroup_request.status = "active"
-                message = "There was a problem with this request. Check the database for further details."
-            # expected behaviour is to follow the else block as workgroup shouldn't be in requests if it is approved
-            else:
-                # When request has been approved the PI receives a notification and the workgroup approval status is updated
-                notification = models.Notification(
-                    person=new_workgroup_request.principal_investigator,
-                    type="Your Request to Create a Workgroup",
-                    info="Your Workgroup request for "
-                    + new_workgroup_request.name
-                    + " has been approved.",
-                    time=datetime.now(),
-                    status="active",
-                    wg="",
-                    wb="",
-                    wg_request="",
-                )
-                db.session.add(notification)
-                services.email_services.send_notification(new_workgroup_request.pi)
-                # update the workgroup approval status and flash message
-                approval_workgroup.approved = True
-                message = "This request has been approved"
-        db.session.commit()
-        return message
+            # update the workgroup approval status and flash message
+            approval_workgroup.approved = True
+            message = "This request has been approved"
+    db.session.commit()
+    return message

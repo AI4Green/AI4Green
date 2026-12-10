@@ -64,7 +64,7 @@ def create_workgroup() -> Response:
         # validate no other workgroups awaiting approval
         other_workgroups_waiting_approval = (
             db.session.query(models.WorkGroup)
-            .filter(models.WorkGroup.approved is False)
+            .filter(models.WorkGroup.approved.is_(False))
             .filter(
                 models.WorkGroup.principal_investigator.any(models.Person.id == PI.id)
             )
