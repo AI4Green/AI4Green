@@ -148,3 +148,75 @@ def test_calculate_percentage_selectivity():
         percentage_yield=72.0,
     )
     assert percentage_selectivity == pytest.approx(80.0)
+
+
+def test_calculate_simple_e_factor():
+    simple_e_factor = services.green_metrics.calculate_simple_e_factor(
+        raw_materials_mass_sum=10.0,
+        reagents_mass_sum=5.0,
+        desired_product_mass=6.0,
+    )
+    assert simple_e_factor == pytest.approx(1.5)
+
+
+def test_calculate_complete_e_factor():
+    complete_e_factor = services.green_metrics.calculate_complete_e_factor(
+        raw_materials_mass_sum=10.0,
+        reagents_mass_sum=5.0,
+        solvents_mass_sum=80.0,
+        water_mass_sum=20.0,
+        desired_product_mass=6.0,
+    )
+    assert complete_e_factor == pytest.approx(18.1667, rel=1e-3)
+
+
+def test_calculate_solvent_mass_intensity():
+    solvent_mass_intensity = services.green_metrics.calculate_solvent_mass_intensity(
+        solvents_mass_sum=80.0,
+        desired_product_mass=6.0,
+    )
+    assert solvent_mass_intensity == pytest.approx(13.3333, rel=1e-3)
+
+
+def test_calculate_environmental_quotient():
+    environmental_quotient = services.green_metrics.calculate_environmental_quotient(
+        e_factor=18.5,
+        unfriendliness_quotient=2.0,
+    )
+    assert environmental_quotient == pytest.approx(37.0)
+
+
+def test_calculate_stoichiometric_excess():
+    stoichiometric_excess = services.green_metrics.calculate_stoichiometric_excess(
+        component_moles=3.0,
+        limiting_reactant_moles=2.0,
+        required_equivalents=0.5,
+    )
+    assert stoichiometric_excess == pytest.approx(3.0)
+
+
+def test_classify_temperature():
+    assert services.green_metrics.classify_temperature(temperature_c=25.0) == "green"
+    assert services.green_metrics.classify_temperature(temperature_c=-10.0) == "amber"
+    assert services.green_metrics.classify_temperature(temperature_c=150.0) == "red"
+
+
+def test_classify_reflux():
+    assert (
+        services.green_metrics.classify_reflux(
+            temperature_c=66.0, solvent_boiling_point_c=66.0
+        )
+        == "red"
+    )
+    assert (
+        services.green_metrics.classify_reflux(
+            temperature_c=60.0, solvent_boiling_point_c=66.0
+        )
+        == "green"
+    )
+    assert (
+        services.green_metrics.classify_reflux(
+            temperature_c=63.0, solvent_boiling_point_c=66.0
+        )
+        == "amber"
+    )

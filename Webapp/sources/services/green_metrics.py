@@ -711,3 +711,270 @@ def calculate_percentage_selectivity(
             raise ValueError("Percentage yield cannot exceed percentage conversion.")
 
     return (percentage_yield / percentage_conversion) * 100
+
+
+def calculate_simple_e_factor(
+    raw_materials_mass_sum: float,
+    reagents_mass_sum: float,
+    desired_product_mass: float,
+) -> float:
+    """
+    Calculate the simple E-factor (sEF) of a chemical process.
+
+    sEF counts only raw materials (reactants) and reagents as inputs. It leaves
+    out solvents and water, so it underestimates the real waste.
+        sEF = (sum of raw materials + sum of reagents - mass of desired product)
+              / mass of desired product
+
+    Args:
+        raw_materials_mass_sum (float): Total mass of raw materials (reactants)
+            used (any consistent mass unit, e.g. g or kg).
+        reagents_mass_sum (float): Total mass of reagents used (same unit).
+        desired_product_mass (float): Mass of the desired product obtained
+            (same unit).
+
+    Returns:
+        float: Simple E-factor as a ratio (dimensionless, e.g. kg/kg). An
+            ideal process has sEF = 0; lower is better.
+
+    Raises:
+        ValueError: If either input mass sum is negative, the product mass is
+            zero or negative, or the product mass is greater than the total
+            mass of raw materials and reagents.
+    """
+    if raw_materials_mass_sum < 0:
+        raise ValueError("Raw materials mass cannot be negative.")
+
+    if reagents_mass_sum < 0:
+        raise ValueError("Reagents mass cannot be negative.")
+
+    if desired_product_mass <= 0:
+        raise ValueError("Desired product mass must be positive.")
+
+    total_input_mass = raw_materials_mass_sum + reagents_mass_sum
+    if desired_product_mass > total_input_mass:
+        raise ValueError(
+            "Desired product mass cannot exceed mass of raw materials and reagents."
+        )
+
+    return (total_input_mass - desired_product_mass) / desired_product_mass
+
+
+def calculate_complete_e_factor(
+    raw_materials_mass_sum: float,
+    reagents_mass_sum: float,
+    solvents_mass_sum: float,
+    water_mass_sum: float,
+    desired_product_mass: float,
+) -> float:
+    """
+    Calculate the complete E-factor (cEF) of a chemical process.
+
+    cEF counts everything used, including solvents and water, and assumes
+    nothing is recycled, so it overestimates the real waste.
+        cEF = (sum of raw materials + sum of reagents + sum of solvents
+               + sum of water - mass of desired product) / mass of desired product
+
+    Args:
+        raw_materials_mass_sum (float): Total mass of raw materials (reactants)
+            used (any consistent mass unit, e.g. g or kg).
+        reagents_mass_sum (float): Total mass of reagents used (same unit).
+        solvents_mass_sum (float): Total mass of solvents used, including
+            workup solvents (same unit).
+        water_mass_sum (float): Total mass of water used (same unit).
+        desired_product_mass (float): Mass of the desired product obtained
+            (same unit).
+
+    Returns:
+        float: Complete E-factor as a ratio (dimensionless, e.g. kg/kg). An
+            ideal process has cEF = 0; lower is better.
+
+    Raises:
+        ValueError: If any input mass sum is negative, the product mass is
+            zero or negative, or the product mass is greater than the total
+            mass used.
+    """
+    if raw_materials_mass_sum < 0:
+        raise ValueError("Raw materials mass cannot be negative.")
+
+    if reagents_mass_sum < 0:
+        raise ValueError("Reagents mass cannot be negative.")
+
+    if solvents_mass_sum < 0:
+        raise ValueError("Solvents mass cannot be negative.")
+
+    if water_mass_sum < 0:
+        raise ValueError("Water mass cannot be negative.")
+
+    total_mass_used = (
+        raw_materials_mass_sum + reagents_mass_sum + solvents_mass_sum + water_mass_sum
+    )
+    if desired_product_mass > total_mass_used:
+        raise ValueError("Desired product mass cannot exceed total mass used.")
+
+    return (total_mass_used - desired_product_mass) / desired_product_mass
+
+
+def calculate_solvent_mass_intensity(
+    solvents_mass_sum: float,
+    desired_product_mass: float,
+) -> float:
+    """
+    Calculate the solvent mass intensity (SMI) of a chemical process.
+
+    SMI is the mass of solvent used per unit mass of desired product.
+        SMI = total mass of solvents used / mass of desired product
+
+    Whether workup solvents are included is decided before calling this
+    function, by what goes into solvents_mass_sum.
+
+    Args:
+        solvents_mass_sum (float): Total mass of solvents used (any consistent
+            mass unit, e.g. g or kg).
+        desired_product_mass (float): Mass of the desired product obtained
+            (same unit).
+
+    Returns:
+        float: Solvent mass intensity as a ratio (dimensionless, e.g. kg/kg).
+            A solvent-free process has SMI = 0.
+
+    Raises:
+        ValueError: If the solvent mass is negative, or the product mass is
+            zero or negative.
+    """
+    if solvents_mass_sum < 0:
+        raise ValueError("Solvents mass cannot be negative.")
+
+    if desired_product_mass <= 0:
+        raise ValueError("Desired product mass must be positive.")
+
+    return solvents_mass_sum / desired_product_mass
+
+
+def calculate_environmental_quotient(
+    e_factor: float,
+    unfriendliness_quotient: float,
+) -> float:
+    """
+    Calculate the environmental quotient (EQ) of a chemical process.
+
+    EQ weights the E-factor by how harmful the waste is.
+        EQ = E-factor x Q
+
+    Q is an "unfriendliness" multiplier (e.g. 1 for NaCl, higher for heavy
+    metal salts). There is no standard scale, so Q is chosen before calling
+    this function.
+
+    Args:
+        e_factor (float): E-factor, e.g. from calculate_e_factor.
+        unfriendliness_quotient (float): Q value for the waste.
+
+    Returns:
+        float: Environmental quotient. Lower is better.
+
+    Raises:
+        ValueError: If the E-factor or Q is negative.
+    """
+    if e_factor < 0:
+        raise ValueError("E-factor cannot be negative.")
+
+    if unfriendliness_quotient < 0:
+        raise ValueError("Unfriendliness quotient cannot be negative.")
+
+    return e_factor * unfriendliness_quotient
+
+
+def calculate_stoichiometric_excess(
+    component_moles: float,
+    limiting_reactant_moles: float,
+    required_equivalents: float = 1.0,
+) -> float:
+    """
+    Calculate the stoichiometric excess of a reaction component.
+
+    Excess is the equivalents used divided by the equivalents the balanced
+    equation requires. A value of 1 means exactly stoichiometric; 1.5 means
+    50% more than needed.
+        Excess = (mol component / mol limiting reactant) / required equivalents
+
+    McElroy et al. (2015) only assign categories (catalyst or no reagent green,
+    stoichiometric amber, excess red). This numeric form extends that.
+
+    Args:
+        component_moles (float): Moles of the component used.
+        limiting_reactant_moles (float): Moles of the limiting reactant used.
+        required_equivalents (float): Equivalents of the component required by
+            the balanced equation. Defaults to 1.0.
+
+    Returns:
+        float: Ratio of equivalents used to equivalents required
+            (dimensionless).
+
+    Raises:
+        ValueError: If the component moles are negative, or the limiting
+            reactant moles or required equivalents are zero or negative.
+    """
+    if component_moles < 0:
+        raise ValueError("Component moles cannot be negative.")
+
+    if limiting_reactant_moles <= 0:
+        raise ValueError("Limiting reactant moles must be positive.")
+
+    if required_equivalents <= 0:
+        raise ValueError("Required equivalents must be positive.")
+
+    equivalents_used = component_moles / limiting_reactant_moles
+    return equivalents_used / required_equivalents
+
+
+def classify_temperature(temperature_c: float) -> str:
+    """
+    Classify the reaction temperature using the CHEM21 First Pass bands
+    (McElroy et al. 2015).
+
+    Bands:
+        green: 0 to 70 C
+        amber: -20 to 140 C (outside the green band)
+        red: below -20 C or above 140 C
+
+    Args:
+        temperature_c (float): Reaction temperature in degrees Celsius.
+
+    Returns:
+        str: "green", "amber" or "red".
+    """
+    if 0 <= temperature_c <= 70:
+        return "green"
+    if -20 <= temperature_c <= 140:
+        return "amber"
+    return "red"
+
+
+def classify_reflux(
+    temperature_c: float,
+    solvent_boiling_point_c: float,
+) -> str:
+    """
+    Classify how close the reaction runs to the solvent boiling point
+    (CHEM21 First Pass, McElroy et al. 2015).
+
+    Running at reflux uses about six times the energy of running 5 C below
+    the boiling point.
+        red: at or above the boiling point (reflux)
+        green: 5 C or more below the boiling point
+        amber: less than 5 C below the boiling point (McElroy does not cover
+            this case, so amber is assumed here)
+
+    Args:
+        temperature_c (float): Reaction temperature in degrees Celsius.
+        solvent_boiling_point_c (float): Boiling point of the solvent in
+            degrees Celsius.
+
+    Returns:
+        str: "green", "amber" or "red".
+    """
+    if temperature_c >= solvent_boiling_point_c:
+        return "red"
+    if temperature_c <= solvent_boiling_point_c - 5:
+        return "green"
+    return "amber"
