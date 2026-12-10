@@ -25,7 +25,9 @@ from sources.models.inventory_ledger import StockChangeReason
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
-# Roles allowed to change the inventory. Any workgroup member can read it.
+# Roles allowed to change the inventory. Any member can read it. Guest
+# workgroups' members with these roles can use stock but not manage it (see
+# services.inventory_access).
 EDITOR_ROLES = ("principal_investigator", "senior_researcher")
 
 EXPIRING_SOON_DAYS = 30
@@ -59,16 +61,34 @@ class InventoryNotFoundError(LookupError):
 
 def can_edit(workgroup: models.WorkGroup) -> bool:
     """
-    Whether the current user may change the workgroup's inventory.
+    Whether the current user may use stock in the workgroup's inventory: add,
+    adjust, move and dispose of containers.
 
     Args:
-        workgroup: The workgroup.
+        workgroup: The workgroup whose inventory it is.
 
     Returns:
-        True for principal investigators and senior researchers.
+        True for principal investigators and senior researchers of the
+        workgroup or of a workgroup it shares its inventory with.
     """
-    role = services.workgroup.get_user_type(workgroup.name, current_user)
-    return role in EDITOR_ROLES
+    access = services.inventory_access.get_access(workgroup)
+    return access is not None and access.can_edit_stock
+
+
+def can_manage(workgroup: models.WorkGroup) -> bool:
+    """
+    Whether the current user may manage the workgroup's inventory: locations,
+    imports, novel compounds, ChemInventory, the export and the guest list.
+
+    Args:
+        workgroup: The workgroup whose inventory it is.
+
+    Returns:
+        True for the workgroup's own principal investigators and senior
+        researchers.
+    """
+    access = services.inventory_access.get_access(workgroup)
+    return access is not None and access.can_manage
 
 
 # --- Input validation --------------------------------------------------------
@@ -449,6 +469,30 @@ def serialise_ledger_entry(entry: models.InventoryLedgerEntry) -> Dict[str, Any]
 # --- Reading -----------------------------------------------------------------
 
 
+def _permissions(workgroup: models.WorkGroup) -> Dict[str, Any]:
+    """
+    What the current user may do with the inventory, for the front end.
+
+    Args:
+        workgroup: The workgroup whose inventory it is.
+
+    Returns:
+        `canEdit` (use stock), `canManage`, `isGuest` and, for guests,
+        `viaWorkgroup`: the guest workgroup that gives them access.
+    """
+    access = services.inventory_access.get_access(workgroup)
+    if access is None:
+        return {"canEdit": False, "canManage": False, "isGuest": False}
+    permissions = {
+        "canEdit": access.can_edit_stock,
+        "canManage": access.can_manage,
+        "isGuest": access.is_guest,
+    }
+    if access.is_guest:
+        permissions["viaWorkgroup"] = access.via_workgroup
+    return permissions
+
+
 def get_inventory(workgroup: models.WorkGroup) -> Dict[str, Any]:
     """
     Everything the inventory page needs for a workgroup.
@@ -458,7 +502,8 @@ def get_inventory(workgroup: models.WorkGroup) -> Dict[str, Any]:
 
     Returns:
         `workgroup`, `permissions`, `locations`, `workbooks` (the user's, for
-        adding novel compounds) and `compounds`, each with its containers.
+        adding novel compounds), `compounds`, each with its containers, and
+        `inventories`: every inventory the user can open, for switching.
     """
     today = date.today()
 
@@ -509,7 +554,8 @@ def get_inventory(workgroup: models.WorkGroup) -> Dict[str, Any]:
 
     return {
         "workgroup": workgroup.name,
-        "permissions": {"canEdit": can_edit(workgroup)},
+        "permissions": _permissions(workgroup),
+        "inventories": services.inventory_access.list_accessible_inventories(),
         "locations": [serialise_location(location) for location in locations],
         "workbooks": [{"id": wb.id, "name": wb.name} for wb in workbooks],
         "compounds": compounds,

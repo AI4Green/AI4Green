@@ -29,3 +29,8 @@ STOCKED_COMPOUND_NAME = "Testoic Acid"
 STOCKED_COMPOUND_CAS = "123-45-5"
 UNSTOCKED_COMPOUND_NAME = "Testide"
 UNSTOCKED_COMPOUND_CAS = "123-45-8"
+
+# added by e2e/populate_database.py for the inventory sharing tests: a workgroup
+# that INVENTORY_WORKGROUP can share its inventory with, and its PI
+GUEST_WORKGROUP = "E2E-Guest-Workgroup"
+GUEST_PI_USERNAME = "e2e_guest_pi"

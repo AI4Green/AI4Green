@@ -24,6 +24,7 @@ from .input_type import InputType
 from .institution import Institution
 from .inventory_item import InventoryItem
 from .inventory_ledger import InventoryLedgerEntry
+from .inventory_share import InventoryShare
 from .location import Location
 from .news_item import NewsItem
 from .notification import Notification

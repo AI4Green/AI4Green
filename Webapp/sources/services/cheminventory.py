@@ -474,7 +474,7 @@ def get_connection_status(workgroup: models.WorkGroup) -> Dict[str, Any]:
     status: Dict[str, Any] = {
         "available": is_available(),
         "configured": connection is not None,
-        "canManage": services.inventory.can_edit(workgroup),
+        "canManage": services.inventory.can_manage(workgroup),
     }
     if connection is not None:
         status.update(

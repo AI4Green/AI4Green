@@ -12,6 +12,8 @@ from e2e.seed_data import (
     COSHH_SECTION,
     COSHH_TEMPLATE,
     COSHH_TEXT_FIELD,
+    GUEST_PI_USERNAME,
+    GUEST_WORKGROUP,
     HS_ADMIN_USERNAME,
     INVENTORY_LOCATION,
     INVENTORY_OTHER_LOCATION,
@@ -23,6 +25,7 @@ from e2e.seed_data import (
 from sources import models, services
 from sources.extensions import db
 from tests import populate_database
+from tests.utils import add_workgroup
 
 HS_ADMIN_ROLE = "H&S Admin"
 
@@ -138,6 +141,21 @@ def add_inventory_data() -> None:
         )
     )
     db.session.commit()
+
+
+def add_inventory_guest_workgroup() -> None:
+    """
+    Add a workgroup, with its own verified PI, that the inventory workgroup can
+    share its inventory with.
+    """
+    guest_pi = populate_database.add_test_user(
+        username=GUEST_PI_USERNAME,
+        email=f"{GUEST_PI_USERNAME}@test.com",
+        fullname="E2E Guest PI",
+        password=ROLE_USER_PASSWORD,
+        verified=True,
+    )
+    add_workgroup(GUEST_WORKGROUP, principal_investigator=[guest_pi])
 
 
 def add_inventory_container(lot_number: str, quantity: int = 500) -> None:

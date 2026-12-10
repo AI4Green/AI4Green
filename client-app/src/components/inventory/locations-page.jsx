@@ -37,7 +37,8 @@ export default function LocationsPage() {
   const { data: inventory } = useWorkgroupInventory(workgroupName);
   const { locations, compounds } = inventory;
   // hides changes the backend would refuse (it enforces this too)
-  const { canEdit } = inventory.permissions;
+  // only the owning workgroup's PIs and senior researchers manage locations
+  const { canManage } = inventory.permissions;
 
   // The open modal, or null. `type` is add, edit or archive.
   const [dialog, setDialog] = useState(null);
@@ -91,7 +92,7 @@ export default function LocationsPage() {
           <InvButton as={RouterLink} to={inventoryPath}>
             Back to inventory
           </InvButton>
-          {canEdit && (
+          {canManage && (
             <InvButton primary onClick={() => setDialog({ type: "add" })}>
               + Add location
             </InvButton>
@@ -132,7 +133,7 @@ export default function LocationsPage() {
                     </Badge>
                   </InvTd>
                   <InvTd whiteSpace="nowrap" textAlign="right">
-                    {canEdit && (
+                    {canManage && (
                       <>
                         <LinkButton
                           aria-label={`Edit ${location.name}`}

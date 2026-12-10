@@ -78,6 +78,7 @@ export const fetchKeys = {
     `${itemPath(workgroupName, itemId)}/history`,
   chemInventoryConnection: (workgroupName) =>
     `${workgroupPath(workgroupName)}/cheminventory/connection`,
+  guests: (workgroupName) => `${workgroupPath(workgroupName)}/guests`,
 };
 
 /**
@@ -119,6 +120,33 @@ export const getInventoryApi = ({ api }) => ({
     api.get(`${workgroupPath(workgroupName)}/export`, {
       searchParams: { includeArchived: String(Boolean(includeArchived)) },
     }),
+
+  /**
+   * Share the inventory with another workgroup, whose principal investigators
+   * and senior researchers can then use its stock. Owner's managers only.
+   * @param {string} workgroupName The workgroup that owns the inventory.
+   * @param {string} guestName The name of the workgroup to share with.
+   * @returns {Promise<object>} The new guest, `{ id, name, institution,
+   *   addedBy, addedAt }`.
+   */
+  addGuest: (workgroupName, guestName) =>
+    api
+      .post(fetchKeys.guests(workgroupName), {
+        json: { workgroup: guestName },
+      })
+      .json(),
+
+  /**
+   * Stop sharing the inventory with a guest workgroup. The owner's managers
+   * can remove any guest; a guest's PIs and senior researchers can remove
+   * their own workgroup.
+   * @param {string} workgroupName The workgroup that owns the inventory.
+   * @param {number} guestWorkgroupId The guest workgroup's id.
+   */
+  removeGuest: (workgroupName, guestWorkgroupId) =>
+    api.delete(
+      `${fetchKeys.guests(workgroupName)}/${safeId(guestWorkgroupId)}`,
+    ),
 
   /**
    * Find the workgroup's compounds matching a drawn structure. Read-only; it's
@@ -304,6 +332,24 @@ export const useChemInventoryConnection = (workgroupName) => {
 
   return useSWR(
     workgroupName ? fetchKeys.chemInventoryConnection(workgroupName) : null,
+    apiFetcher,
+    { shouldRetryOnError: false },
+  );
+};
+
+/**
+ * Get the workgroups an inventory is shared with: `[{ id, name, institution,
+ * addedBy, addedAt }]`. Only the owner's principal investigators and senior
+ * researchers can read it. Doesn't use suspense, so the sharing modal can show
+ * its own loading and error states.
+ * @param {string | null} workgroupName The owner workgroup, or null to skip fetching
+ * @returns
+ */
+export const useInventoryGuests = (workgroupName) => {
+  const { apiFetcher } = useBackendApi();
+
+  return useSWR(
+    workgroupName ? fetchKeys.guests(workgroupName) : null,
     apiFetcher,
     { shouldRetryOnError: false },
   );
