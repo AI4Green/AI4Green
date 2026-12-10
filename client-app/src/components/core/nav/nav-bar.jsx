@@ -43,7 +43,11 @@ import {
 // import { UpdateUserEmailModal } from "components/admin/user-management/modal/update-user-email";
 import { LoadingModal } from "components/core/loading-modal";
 import { navbarItems } from "config/navbar-items";
-import { BRAND_COLORS, PROJECT_TYPE_MANAGEMENT_PERMISSIONS } from "constants";
+import {
+  BRAND_COLORS,
+  PROJECT_TYPE_MANAGEMENT_PERMISSIONS,
+  SITE_ROLES,
+} from "constants";
 import { useBackendApi, useUser } from "contexts";
 import { forwardRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -443,7 +447,7 @@ export const NavBar = ({
                 Manage COSHH Templates
               </MenuItem>
             )}
-            {user.role === "Admin" && (
+            {user.role === SITE_ROLES.Admin && (
               <MenuItem
                 icon={<BsSpeedometer2 />}
                 href="/admin_dashboard"
