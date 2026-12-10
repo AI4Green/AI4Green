@@ -24,7 +24,7 @@ class WorkGroupRequest(Model):
     time = db.Column(db.DateTime, nullable=False)
     status = db.Column(db.Text, nullable=False)
     institution = db.Column(
-        db.ForeignKey("Institution.id", ondelete="CASCADE"), nullable=False, index=True
+        db.ForeignKey("Institution.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     workgroup = db.Column(
         db.ForeignKey("WorkGroup.id", ondelete="CASCADE"), nullable=False, index=True
