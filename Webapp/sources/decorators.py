@@ -1,6 +1,7 @@
 from functools import wraps
 from typing import Any, Callable, Union
 
+from apiflask import abort
 from flask import Response, flash, redirect, request, url_for
 from flask_login import current_user
 from sources import services
@@ -160,6 +161,27 @@ def workbook_member_required(f: Callable[..., Response]) -> Callable[..., Respon
     return decorated_function
 
 
+ADMIN_ROLE = "Admin"
+
+
+def _has_site_role(role_name: str) -> bool:
+    """
+    Whether the current user is logged in and holds the given site-wide role.
+
+    Args:
+        role_name: The Role.name to check for, e.g. "Admin".
+
+    Returns:
+        True if the user is logged in with that role, False otherwise (including
+        for anonymous users, who have no Role).
+    """
+    return (
+        current_user.is_authenticated
+        and current_user.Role is not None
+        and current_user.Role.name == role_name
+    )
+
+
 def admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
     """
         Decorates function f to check whether user is an admin
@@ -173,7 +195,7 @@ def admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
 
     @wraps(f)
     def decorated_function(*args: Any, **kwargs: Any):
-        if not current_user.Role.name == "Admin":
+        if not _has_site_role(ADMIN_ROLE):
             flash("You do not have permission to view this page")
             return redirect(url_for("main.index"))
         return f(*args, **kwargs)
@@ -194,9 +216,58 @@ def hs_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
 
     @wraps(f)
     def decorated_function(*args: Any, **kwargs: Any):
-        if not current_user.Role.name == "H&S Admin":
+        if not _has_site_role(services.templates.HS_ADMIN_ROLE):
             flash("You do not have permission to view this page")
             return redirect(url_for("main.index"))
         return f(*args, **kwargs)
 
     return decorated_function
+
+
+def _api_role_required(role_name: str) -> Callable:
+    """
+    Builds a decorator for JSON API routes that requires a site-wide role.
+
+    Unlike the page decorators above, it does not flash a message and redirect,
+    which a JSON client cannot follow. It aborts with a JSON error instead:
+    401 if the user is not logged in, 403 if they lack the role.
+
+    Args:
+        role_name: The Role.name the route requires.
+
+    Returns:
+        The decorator.
+    """
+
+    def decorator(f: Callable[..., Response]) -> Callable[..., Response]:
+        @wraps(f)
+        def decorated_function(*args: Any, **kwargs: Any):
+            if not current_user.is_authenticated:
+                abort(401)
+            if not _has_site_role(role_name):
+                abort(403, "You do not have permission to do this.")
+            return f(*args, **kwargs)
+
+        return decorated_function
+
+    return decorator
+
+
+def api_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
+    """
+    Decorates a JSON API route so only site Admins can call it.
+
+    Returns:
+        f, wrapped to abort with 401 if not logged in or 403 if not an Admin.
+    """
+    return _api_role_required(ADMIN_ROLE)(f)
+
+
+def api_hs_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
+    """
+    Decorates a JSON API route so only H&S Admins can call it.
+
+    Returns:
+        f, wrapped to abort with 401 if not logged in or 403 if not an H&S Admin.
+    """
+    return _api_role_required(services.templates.HS_ADMIN_ROLE)(f)

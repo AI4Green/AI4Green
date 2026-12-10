@@ -64,7 +64,7 @@ def create_workgroup() -> Response:
         # validate no other workgroups awaiting approval
         other_workgroups_waiting_approval = (
             db.session.query(models.WorkGroup)
-            .filter(models.WorkGroup.approved is False)
+            .filter(models.WorkGroup.approved.is_(False))
             .filter(
                 models.WorkGroup.principal_investigator.any(models.Person.id == PI.id)
             )
@@ -139,12 +139,8 @@ def create_workgroup() -> Response:
                 workgroups=workgroups,
             )
 
-        # use the one default institution for now
-        institution = (
-            db.session.query(models.Institution)
-            .filter(models.Institution.name == "Test User Institution")
-            .first()
-        )
+        # every workgroup is created in the default institution for now
+        institution = services.workgroup.get_default_institution()
 
         # create new workgroup and request for admin
         current_time = datetime.now(pytz.timezone("Europe/London")).replace(tzinfo=None)

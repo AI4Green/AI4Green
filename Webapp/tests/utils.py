@@ -1,7 +1,7 @@
 from typing import Dict, List, Optional
 
 from flask.testing import FlaskClient
-from sources import models
+from sources import models, services
 from sources.extensions import db
 
 
@@ -68,10 +68,9 @@ def add_workgroup(
 
     if principal_investigator is None:
         principal_investigator = [db.session.query(models.Person).first()]
-    institution1 = db.session.query(models.Institution).first()
     workgroup = models.WorkGroup.create(
         name=name,
-        institution=institution1.id,
+        institution=services.workgroup.get_default_institution().id,
         principal_investigator=principal_investigator,
         senior_researcher=senior_researcher or [],
         standard_member=standard_member or [],

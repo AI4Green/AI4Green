@@ -3,7 +3,7 @@ from typing import Dict, List, Optional
 
 import pytz
 from flask_login import current_user
-from sources import models
+from sources import models, services
 from sources.extensions import db
 
 HS_ADMIN_ROLE = "H&S Admin"
@@ -26,7 +26,7 @@ def create_new_coshh_template(name: str, description: str) -> Dict:
             tzinfo=None
         ),
         creator_id=current_user.id,
-        institution_id=1,
+        institution_id=services.workgroup.get_default_institution().id,
     )
     db.session.add(new_template)
     db.session.commit()

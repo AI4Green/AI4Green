@@ -6,6 +6,7 @@ from compound_database import Compound_database_extraction as CDE
 from rdkit import Chem
 from sources import models, services
 from sources.extensions import db
+from sources.models.institution import DEFAULT_INSTITUTION_NAME
 
 
 def add_test_user(
@@ -70,9 +71,9 @@ def insert_test_data():
         verified=True,
     )
 
-    # Make an institution, workgroup and workbook
+    # Make the app's default institution, a workgroup and a workbook
     institution1 = models.Institution.create(
-        name="Test University", time_of_creation=time_of_creation
+        name=DEFAULT_INSTITUTION_NAME, time_of_creation=time_of_creation
     )
 
     workgroup = models.WorkGroup.create(
