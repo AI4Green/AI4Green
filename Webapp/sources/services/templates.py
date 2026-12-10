@@ -6,8 +6,6 @@ from flask_login import current_user
 from sources import models, services
 from sources.extensions import db
 
-HS_ADMIN_ROLE = "H&S Admin"
-
 
 def create_new_coshh_template(name: str, description: str) -> Dict:
     """
@@ -59,15 +57,16 @@ def get_coshh_template_by_id(template_id: int) -> Optional[models.COSHHTemplate]
 
 def is_hs_admin() -> bool:
     """
-    Whether the current user is an H&S admin, who manages COSHH templates.
+    Whether the current user is an H&S Admin (or Admin) of any institution, who
+    manages COSHH templates. Becomes institution-scoped when templates are.
 
     Returns:
         True for H&S admins.
     """
-    return (
-        current_user.is_authenticated
-        and current_user.Role is not None
-        and current_user.Role.name == HS_ADMIN_ROLE
+    return current_user.is_authenticated and (
+        services.institutions.has_role_in_any_institution(
+            current_user.Person, models.InstitutionRole.HS_ADMIN
+        )
     )
 
 
