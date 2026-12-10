@@ -510,6 +510,52 @@ def test_structure_search_validation(
     assert message in response.json["message"]
 
 
+# --- Structure images --------------------------------------------------------
+
+
+def test_structure_image(client: FlaskClient, inventory_setup):
+    """Members get a held compound's structure as a cacheable SVG image."""
+    login(client)
+    location_id = _add_location(client, BASE, "Structure image shelf")
+    _add_item(client, BASE, location_id)
+    compound_id = _workgroup_compound_id(client, COMPOUND_CAS)
+
+    inventory = client.get(BASE).json
+    held = next(wc for wc in inventory["compounds"] if wc["id"] == compound_id)
+    assert held["compound"]["hasStructure"] is True
+
+    client.get("/auth/logout")
+    login(client, "inv_member", PASSWORD)
+    response = client.get(f"{BASE}/compounds/{compound_id}/structure.svg")
+    assert response.status_code == 200
+    assert response.mimetype == "image/svg+xml"
+    assert "<svg" in response.get_data(as_text=True)
+    assert "max-age" in response.headers["Cache-Control"]
+    assert "default-src 'none'" in response.headers["Content-Security-Policy"]
+
+
+def test_structure_image_access(client: FlaskClient, inventory_setup):
+    """Non-members get 404, and so does another workgroup's or an unknown compound."""
+    login(client, "inv_outsider", PASSWORD)
+    other_location = _add_location(client, OTHER_BASE, "Outsider structure shelf")
+    _add_item(client, OTHER_BASE, other_location)
+    other_compound = _lookup(client, COMPOUND_CAS, OTHER_BASE).json["compound"][
+        "workgroupCompoundId"
+    ]
+    assert (
+        client.get(f"{BASE}/compounds/{other_compound}/structure.svg").status_code
+        == 404
+    )
+
+    client.get("/auth/logout")
+    login(client)
+    assert (
+        client.get(f"{BASE}/compounds/{other_compound}/structure.svg").status_code
+        == 404
+    )
+    assert client.get(f"{BASE}/compounds/999999/structure.svg").status_code == 404
+
+
 # --- Audit export ------------------------------------------------------------
 
 

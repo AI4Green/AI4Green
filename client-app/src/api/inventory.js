@@ -60,6 +60,18 @@ const itemPath = (workgroupName, itemId) =>
 const locationPath = (workgroupName, locationId) =>
   `${workgroupPath(workgroupName)}/locations/${safeId(locationId)}`;
 
+/**
+ * Builds the URL of a structure drawing for an <img>. The image is loaded by
+ * the browser rather than through ky, so the URL includes the /api/ prefix.
+ * @param {string} workgroupName The workgroup name.
+ * @param {number} workgroupCompoundId The WorkgroupCompound id.
+ * @returns {string} The image URL.
+ */
+export const structureImageUrl = (workgroupName, workgroupCompoundId) =>
+  `/api/${workgroupPath(workgroupName)}/compounds/${safeId(
+    workgroupCompoundId,
+  )}/structure.svg`;
+
 export const fetchKeys = {
   workgroup: (workgroupName) => workgroupPath(workgroupName),
   itemHistory: (workgroupName, itemId) =>

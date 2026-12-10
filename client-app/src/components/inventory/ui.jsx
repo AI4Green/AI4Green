@@ -83,8 +83,14 @@ export const checkboxProps = {
 };
 
 // variant="unstyled" still gets Chakra's base and size styles, so reset those
+// variant="unstyled" still gets Chakra's base and size styles, so reset those.
+// The border and appearance resets matter on Jinja pages, which mount React
+// without Chakra's CSS reset: their Bootstrap gives buttons the browser's
+// native look.
 const bareButton = {
   variant: "unstyled",
+  appearance: "none",
+  border: "none",
   display: "inline-flex",
   h: "auto",
   minW: 0,
@@ -187,10 +193,17 @@ export const InvModal = ({
         {title}
       </ModalHeader>
       <ModalCloseButton
-        w="44px"
-        h="44px"
-        top="8px"
-        right="8px"
+        appearance="none"
+        border="none"
+        bg="transparent"
+        borderRadius="6px"
+        color={INV.ink}
+        w="32px"
+        h="32px"
+        fontSize="11px"
+        top="14px"
+        right="14px"
+        _hover={{ bg: INV.accentSoft }}
         _focusVisible={focusRing}
       />
       <ModalBody fontSize="14px">{children}</ModalBody>

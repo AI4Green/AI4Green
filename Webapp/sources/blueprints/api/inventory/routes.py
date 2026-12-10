@@ -229,6 +229,32 @@ def lookup_compound(workgroup_name: str) -> Response:
     return jsonify(result)
 
 
+@inventory_api_bp.route(
+    "/<workgroup_name>/compounds/<int:workgroup_compound_id>/structure.svg",
+    methods=["GET"],
+)
+@login_required
+def get_structure_image(workgroup_name: str, workgroup_compound_id: int) -> Response:
+    """
+    Gets a drawing of one of the workgroup's compounds as an SVG image, or 404
+    if it has no structure that can be drawn. Browsers may cache it for a day,
+    since a compound's structure doesn't change.
+    """
+    workgroup = _member_workgroup(workgroup_name)
+    svg = _run(
+        lambda: services.inventory.get_structure_svg(workgroup, workgroup_compound_id)
+    )
+    response = Response(svg, mimetype="image/svg+xml")
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    # if the image is opened directly rather than through <img>, stop anything
+    # in it from running or loading
+    response.headers[
+        "Content-Security-Policy"
+    ] = "default-src 'none'; style-src 'unsafe-inline'"
+    return response
+
+
 @inventory_api_bp.route("/<workgroup_name>/structure-search", methods=["POST"])
 @login_required
 def structure_search(workgroup_name: str) -> Response:

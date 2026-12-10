@@ -14,18 +14,11 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: path.resolve(__dirname, "index.html"),
-        coshhForm: path.resolve(__dirname, "src/entries/coshh-form.jsx"),
+        reactionPage: path.resolve(__dirname, "src/entries/reaction-page.jsx"),
       },
     },
   },
   server: {
     port: 8000,
-    // proxy: {
-    //   "/api": {
-    //     target: "http://127.0.0.1:", // use env variable here for deployment
-    //     changeOrigin: true,
-    //     secure: false,
-    //   },
-    // },
   },
 });
