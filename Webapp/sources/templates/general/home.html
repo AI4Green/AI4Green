@@ -46,7 +46,7 @@
                         <h4 id="title-{{ item.id }}">{{ item.title|safe }}</h4>
                         <p>{{ item.message|safe }}</p>
                         <div class="reaction-time">{{ (item.time|string)[:-7] }}</div>
-                        {% if user_role == 'Admin' %}
+                        {% if user_role == SiteRole.SITE_ADMIN.value %}
                         <form action="{{ url_for('news_feed.delete_news_post') }}" method="post">
                             <input type="hidden" value="{{ item.id }}" name="post-to-delete">
                             <button type="submit" class="btn btn-danger" id="delete-{{ item.id }}">Delete</button>

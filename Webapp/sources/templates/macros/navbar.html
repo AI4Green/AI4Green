@@ -140,14 +140,14 @@
                                href="/spa/my-coshh-forms"
                                type="button">
                                 <i class="bi bi-exclamation-diamond"></i> My COSHH Forms </a>
-                            {% if user_role == 'H&S Admin' %}
+                            {% if is_hs_admin() %}
                             <a id="coshh-templates" class="dropdown-item"
                                href="/spa/coshh-form-management"
                                type="button">
                                 <i class="bi bi-exclamation-diamond"></i> Manage COSHH Templates</a>
                             {% endif %}
 
-                            {% if user_role == 'Admin' %}
+                            {% if user_role == SiteRole.SITE_ADMIN.value %}
                                 <a href="{{ url_for('admin_dashboard.admin_dashboard') }}" id="admin_dashboard"
                                    class="dropdown-item"><i class="bi bi-speedometer2"></i> Admin Dashboard</a>
                             {% endif %}
