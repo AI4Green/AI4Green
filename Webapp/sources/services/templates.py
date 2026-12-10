@@ -26,7 +26,7 @@ def create_new_coshh_template(name: str, description: str) -> Dict:
             tzinfo=None
         ),
         creator_id=current_user.id,
-        institution_id=services.workgroup.get_default_institution().id,
+        institution_id=services.institutions.get_default_institution().id,
     )
     db.session.add(new_template)
     db.session.commit()
