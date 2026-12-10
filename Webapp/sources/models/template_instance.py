@@ -25,6 +25,16 @@ class TemplateInstance(Model):
     template = db.relationship("Template", back_populates="template_instances")
 
     reaction_id = db.Column(db.Integer, db.ForeignKey("Reaction.id"), nullable=True)
+
+    # the institution the instance belongs to: the reaction's workgroup's, or for
+    # a standalone form the one chosen when it was created
+    institution_id = db.Column(
+        db.Integer,
+        db.ForeignKey("Institution.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    institution = db.relationship("Institution")
     reaction = db.relationship("Reaction", backref="template_instances")
 
     field_responses = db.relationship(
