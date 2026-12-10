@@ -462,8 +462,6 @@ class ReactionApprovalRequestSubmission:
         Returns:
             None
         """
-        institution = services.workgroup.get_institution()
-
         self.reaction_approval_request = models.ReactionApprovalRequest.create(
             requestor=self.requestor.id,
             required_approvers=self.workgroup.principal_investigator,
@@ -471,7 +469,7 @@ class ReactionApprovalRequestSubmission:
             reaction=self.reaction.id,
             workgroup=self.workgroup.id,
             workbook=self.workbook.id,
-            institution=institution.id,
+            institution=self.workgroup.institution,
         )
 
     def _notify_approvers(self) -> None:

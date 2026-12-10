@@ -18,6 +18,7 @@ from lxml import etree as et
 from rdkit import Chem
 from sources import models
 from sources.extensions import db
+from sources.models.institution import DEFAULT_INSTITUTION_NAME
 from utilities import basedir, read_yaml
 
 ns = {
@@ -757,7 +758,7 @@ def seed_predefined_data():
     """
     # Adds an institution then reads the yaml and adds the contents from there
     institution = models.Institution.create(
-        commit=False, name="Test User Institution", time_of_creation=current_time
+        commit=False, name=DEFAULT_INSTITUTION_NAME, time_of_creation=current_time
     )
 
     # Adding predefined data from the yaml file.

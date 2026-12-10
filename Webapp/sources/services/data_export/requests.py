@@ -80,8 +80,6 @@ class NewRequest:
 
     def _save_to_database(self):
         """Save the data export request to the database"""
-        institution = services.workgroup.get_institution()
-
         self.data_export_request = models.DataExportRequest.create(
             data_format=self.data_format,
             requestor=self.requestor.id,
@@ -90,7 +88,7 @@ class NewRequest:
             reactions=self.reaction_list,
             workbooks=list(self.workbooks),
             workgroup=self.workgroup.id,
-            institution=institution.id,
+            institution=self.workgroup.institution,
         )
 
     def _notify_approvers(self):
