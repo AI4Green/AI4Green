@@ -1,11 +1,10 @@
-from datetime import datetime
-
 from flask import Response, flash, redirect, render_template, url_for
-from flask_login import login_required
+from flask_login import current_user, login_required
 from sources import models, services
 from sources.auxiliary import get_notification_number, get_workgroups
 from sources.decorators import site_admin_required
 from sources.extensions import db
+from sources.services.institutions import InstitutionActionError
 
 from . import admin_dashboard_bp
 
@@ -31,7 +30,7 @@ def admin_dashboard(
     # if admin responds to a new workgroup request this block of code will process it and flash a message to the admin
     if request_institution:
         new_workgroup_request_message = handle_new_workgroup_request(
-            request_institution, request_name, decision
+            request_institution, request_name, decision, current_user.Person
         )
         flash(new_workgroup_request_message)
 
@@ -101,22 +100,22 @@ def delete_user(user_id=None):
 
 
 def handle_new_workgroup_request(
-    request_institution: str, request_name: str, decision: str
+    request_institution: str, request_name: str, decision: str, actor: models.Person
 ) -> str:
     """
-    Processes the administrator's response to the new workgroup request. Either accepting or denying the request
-    and updating the database accordingly.
+    Processes a Site Admin's decision on a new workgroup request: approving
+    lets the workgroup be used, denying deletes it.
 
     Args:
         request_institution - the name of the institution that the workgroup will be a part of
         request_name - the name of the new workgroup being requested
-        decision - depends on button the admin clicks to either approve or deny the new workgroup
+        decision - "approve" or "deny", from the button the admin clicked
+        actor - the Site Admin deciding
 
     Returns:
         message - to be flashed to admin to give feedback on the decision.
 
     """
-
     new_workgroup_request = (
         db.session.query(models.WorkGroupRequest)
         .join(models.Institution)
@@ -128,55 +127,14 @@ def handle_new_workgroup_request(
         return "This request could not be found"
     if new_workgroup_request.status == "inactive":
         return "This request has already been considered"
-
-    message = "This request has not yet been considered"
-    # set the request to inactive now it has been responded to
-    new_workgroup_request.status = "inactive"
-    approval_workgroup = new_workgroup_request.WorkGroup
-
-    if decision == "deny":
-        notification = models.Notification(
-            person=new_workgroup_request.principal_investigator,
-            type="Your Request to Create a Workgroup",
-            info="Your Workgroup request for "
-            + new_workgroup_request.name
-            + " at "
-            + new_workgroup_request.Institution.name
-            + " has been denied.",
-            time=datetime.now(),
-            status="active",
-            wg="",
-            wb="",
-            wg_request="",
+    if decision not in ("approve", "deny"):
+        return "This request has not yet been considered"
+    try:
+        services.workgroup_requests.decide_request(
+            new_workgroup_request, decision == "approve", actor
         )
-        db.session.add(notification)
-        services.email_services.send_notification(new_workgroup_request.pi)
-        message = "This request has been denied and workgroup removed"
-        db.session.delete(approval_workgroup)
-    if decision == "approve":
-        # check if the workgroup has already been approved and if so return msg advising admin to check the db
-        if approval_workgroup.approved:
-            new_workgroup_request.status = "active"
-            message = "There was a problem with this request. Check the database for further details."
-        # expected behaviour is to follow the else block as workgroup shouldn't be in requests if it is approved
-        else:
-            # When request has been approved the PI receives a notification and the workgroup approval status is updated
-            notification = models.Notification(
-                person=new_workgroup_request.principal_investigator,
-                type="Your Request to Create a Workgroup",
-                info="Your Workgroup request for "
-                + new_workgroup_request.name
-                + " has been approved.",
-                time=datetime.now(),
-                status="active",
-                wg="",
-                wb="",
-                wg_request="",
-            )
-            db.session.add(notification)
-            services.email_services.send_notification(new_workgroup_request.pi)
-            # update the workgroup approval status and flash message
-            approval_workgroup.approved = True
-            message = "This request has been approved"
-    db.session.commit()
-    return message
+    except InstitutionActionError as error:
+        return error.message
+    if decision == "deny":
+        return "This request has been denied and workgroup removed"
+    return "This request has been approved"
