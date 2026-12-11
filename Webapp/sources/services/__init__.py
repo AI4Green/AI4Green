@@ -49,6 +49,7 @@ from . import (
     utils,
     workbook,
     workgroup,
+    workgroup_requests,
     workup,
     workup_steps,
 )
