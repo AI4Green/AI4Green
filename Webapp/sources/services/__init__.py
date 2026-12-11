@@ -14,6 +14,7 @@ from . import (
     field_response,
     file_attachments,
     hazard_code,
+    institution_history,
     institutions,
     integration_history,
     interactive,
