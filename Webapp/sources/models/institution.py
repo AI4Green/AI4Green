@@ -21,6 +21,8 @@ class Institution(Model):
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.Text, nullable=False, unique=True)
+    description = db.Column(db.Text, nullable=False, default="", server_default="")
+    contact_email = db.Column(db.Text, nullable=True)
     time_of_creation = db.Column(db.DateTime)
     updated_at = db.Column(db.DateTime)
     created_by = db.Column(
