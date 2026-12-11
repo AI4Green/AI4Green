@@ -261,7 +261,8 @@ export const WorkgroupsList = ({ workgroups }) => (
           <ListItem key={workgroup.id} fontSize="sm">
             <HStack>
               <Text>{workgroup.name}</Text>
-              {!workgroup.approved && (
+              {/* NULL means an older workgroup; false means awaiting approval */}
+              {workgroup.approved === false && (
                 <Badge label="Awaiting approval" colorScheme="orange" />
               )}
             </HStack>

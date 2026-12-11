@@ -74,7 +74,6 @@ const columns = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Description" />
     ),
-    meta: { width: "sm" },
   },
   {
     accessorKey: "memberCount",
@@ -87,7 +86,6 @@ const columns = [
     id: "membership",
     header: "You",
     cell: ({ row }) => <MembershipCell institution={row.original} />,
-    meta: { width: 1 },
   },
 ];
 
