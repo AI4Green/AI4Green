@@ -13,10 +13,15 @@ from e2e.seed_data import (
     COSHH_TEMPLATE,
     COSHH_TEXT_FIELD,
     HS_ADMIN_USERNAME,
+    INSTITUTION_COLLEAGUE_FULLNAME,
+    INSTITUTION_COLLEAGUE_USERNAME,
+    INSTITUTION_REQUESTER_FULLNAME,
+    INSTITUTION_REQUESTER_USERNAME,
     INVENTORY_LOCATION,
     INVENTORY_OTHER_LOCATION,
     INVENTORY_WORKGROUP,
     ROLE_USER_PASSWORD,
+    SITE_ADMIN_USERNAME,
     STOCKED_COMPOUND_CAS,
     TEST_USERNAME,
 )
@@ -169,5 +174,32 @@ def add_inventory_container(lot_number: str, quantity: int = 500) -> None:
         _user(TEST_USERNAME).id,
         lot_number=lot_number,
         supplier="E2E Supplies",
+    )
+    db.session.commit()
+
+
+def add_institution_data() -> None:
+    """
+    Add who the institution tests need: a Site Admin to approve institution
+    requests, a user who requests an institution and a colleague who joins it.
+    Like every new user, each is a Member of the Default Institution.
+    """
+    for username, fullname in (
+        (SITE_ADMIN_USERNAME, "E2E Site Admin"),
+        (INSTITUTION_REQUESTER_USERNAME, INSTITUTION_REQUESTER_FULLNAME),
+        (INSTITUTION_COLLEAGUE_USERNAME, INSTITUTION_COLLEAGUE_FULLNAME),
+    ):
+        populate_database.add_test_user(
+            username=username,
+            email=f"{username}@test.com",
+            fullname=fullname,
+            password=ROLE_USER_PASSWORD,
+            verified=True,
+        )
+    _user(SITE_ADMIN_USERNAME).role = (
+        db.session.query(models.Role)
+        .filter_by(name=models.SiteRole.SITE_ADMIN.value)
+        .one()
+        .id
     )
     db.session.commit()

@@ -87,6 +87,7 @@ def app() -> Iterator[Flask]:
             add_roles_workgroup()
             e2e_populate_database.add_coshh_data()
             e2e_populate_database.add_inventory_data()
+            e2e_populate_database.add_institution_data()
 
     yield app
 

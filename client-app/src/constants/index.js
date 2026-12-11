@@ -2,6 +2,7 @@ export * from "./brand-colors";
 export * from "./experiment-ui";
 export * from "./global-parameters";
 export * from "./input-types";
+export * from "./institutions";
 export * from "./section-types";
 export * from "./site-permissions";
 export * from "./site-roles";

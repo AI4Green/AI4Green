@@ -109,13 +109,19 @@ def _institution_dict(institution: models.Institution) -> Dict[str, Any]:
 
 
 def _institution_detail(institution: models.Institution) -> Dict[str, Any]:
-    """An institution with its members and workgroups, for those who may see them."""
+    """
+    An institution with its members and workgroups, for those who may see them.
+    Everyone belongs to the Default Institution, so its member list would be
+    every user: only those who manage it (Site Admins) see that one.
+    """
     result = _institution_dict(institution)
     person = _person()
-    if services.institutions.can(
+    if not services.institutions.can(
         person, institution, InstitutionPermission.VIEW_MEMBERS
     ):
-        manager = services.institutions.can_manage_institution(person, institution)
+        return result
+    manager = services.institutions.can_manage_institution(person, institution)
+    if manager or not institution.is_default:
         result["members"] = [
             _membership_dict(membership, include_email=manager)
             for membership in sorted(
@@ -123,10 +129,10 @@ def _institution_detail(institution: models.Institution) -> Dict[str, Any]:
             )
             if membership.status == models.MembershipStatus.ACTIVE
         ]
-        result["workgroups"] = [
-            {"id": workgroup.id, "name": workgroup.name, "approved": workgroup.approved}
-            for workgroup in sorted(institution.WorkGroup, key=lambda w: w.name.lower())
-        ]
+    result["workgroups"] = [
+        {"id": workgroup.id, "name": workgroup.name, "approved": workgroup.approved}
+        for workgroup in sorted(institution.WorkGroup, key=lambda w: w.name.lower())
+    ]
     return result
 
 

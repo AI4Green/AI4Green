@@ -8,6 +8,10 @@
         <h2>Manage Account</h2>
         <p>Username: {{ current_user.username }}</p>
         <p>Email: {{ current_user.email }}</p>
+        <h4 class="mt-4">Institutions</h4>
+        <p>Everyone belongs to the Default Institution. Join your own institution to work with colleagues there, or request a new one.</p>
+        <p><a href="/spa/institutions" id="join-or-request-institution" class="btn btn-outline-primary">Join or request an institution</a></p>
+        <h4 class="mt-4">Account</h4>
         <p><a href="{{ url_for('update_email.update_email_password') }}" id="update-email-password" class="btn btn-success">Change Email or Password</a></p>
         <p><a href="{{ url_for('delete_profile.delete_profile') }}" id="delete-profile" class="btn btn-primary">Delete Profile</a></p>
     </div>

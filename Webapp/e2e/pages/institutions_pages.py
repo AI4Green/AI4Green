@@ -1,0 +1,119 @@
+"""
+Page objects for institutions in the React app: the Institutions page, where
+users search for institutions, ask to join one or request a new one, and an
+institution's own page, where its Admins manage members.
+"""
+
+from e2e.pages.base_page import BasePage
+from playwright.sync_api import Locator
+
+
+class InstitutionsPage(BasePage):
+    """Join or request an institution, at /spa/institutions."""
+
+    PATH = "/spa/institutions"
+
+    def goto(self) -> None:
+        """Open the Institutions page."""
+        self.page.goto(self.PATH)
+
+    @property
+    def request_dialog(self) -> Locator:
+        """The "Request an institution" modal."""
+        return self.page.get_by_role("dialog", name="Request an institution")
+
+    def request_institution(self, name: str, description: str = "") -> None:
+        """
+        Request a new institution through the modal.
+
+        Args:
+            name: The institution's name.
+            description: What it is.
+        """
+        self.page.get_by_role("button", name="Request an institution").click()
+        self.request_dialog.get_by_label("Institution name").fill(name)
+        if description:
+            self.request_dialog.get_by_label("Description").fill(description)
+        self.request_dialog.get_by_role("button", name="Request").click()
+
+    def search(self, text: str) -> None:
+        """
+        Filter the institutions list.
+
+        Args:
+            text: Text to search for.
+        """
+        self.page.get_by_placeholder("Search institutions").fill(text)
+
+    def row(self, name: str) -> Locator:
+        """
+        Find an institution's row in the list.
+
+        Args:
+            name: The institution's name.
+
+        Returns:
+            Locator for the row.
+        """
+        return self.page.get_by_role("row").filter(has_text=name)
+
+    def request_to_join(self, name: str) -> None:
+        """
+        Ask to join an institution from its row.
+
+        Args:
+            name: The institution's name.
+        """
+        self.page.get_by_role("button", name=f"Request to join {name}").click()
+
+    def open(self, name: str) -> "InstitutionPage":
+        """
+        Open an institution's page from its row.
+
+        Args:
+            name: The institution's name.
+
+        Returns:
+            The institution's page.
+        """
+        self.row(name).get_by_text(name, exact=True).click()
+        return InstitutionPage(self.page)
+
+
+class InstitutionPage(BasePage):
+    """One institution's page: details, members and requests to join."""
+
+    def heading(self, name: str) -> Locator:
+        """The institution's name as the page heading."""
+        return self.page.get_by_role("heading", name=name)
+
+    @property
+    def members(self) -> Locator:
+        """The members table."""
+        return self.page.get_by_role("table", name="Members")
+
+    @property
+    def requests(self) -> Locator:
+        """The requests-to-join table, shown to Admins."""
+        return self.page.get_by_role("table", name="Requests to join")
+
+    def approve(self, fullname: str) -> None:
+        """
+        Approve someone's request to join.
+
+        Args:
+            fullname: Their full name.
+        """
+        self.page.get_by_role("button", name=f"Approve {fullname}").click()
+
+    def role_of(self, fullname: str) -> Locator:
+        """
+        The role dropdown for a member, shown to Admins.
+
+        Args:
+            fullname: The member's full name.
+
+        Returns:
+            Locator for the dropdown.
+        """
+        return self.page.get_by_label(f"Role of {fullname}")
