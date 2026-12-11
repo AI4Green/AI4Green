@@ -1,5 +1,5 @@
 export const SITE_ROLES = {
-  // site-wide role names returned as `role` by /api/users/me (SiteRole)
+  // site-wide role names returned as `siteRole` by /api/users/me (SiteRole)
   SiteAdmin: "Site Admin",
   Standard: "Standard",
   Instructor: "Instructor",
