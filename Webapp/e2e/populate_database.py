@@ -92,12 +92,10 @@ def add_coshh_data() -> None:
         verified=True,
     )
     hs_admin = _user(HS_ADMIN_USERNAME)
-    services.institutions.add_membership(
-        hs_admin.Person,
-        services.institutions.get_default_institution(),
-        role=models.InstitutionRole.HS_ADMIN,
-        commit=False,
-    )
+    # signing up made them a Member of the Default Institution
+    services.institutions.get_membership(
+        hs_admin.Person, services.institutions.get_default_institution()
+    ).role = models.InstitutionRole.HS_ADMIN
 
     template = models.COSHHTemplate(
         name=COSHH_TEMPLATE,
