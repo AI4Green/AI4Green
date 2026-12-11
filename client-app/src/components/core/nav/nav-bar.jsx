@@ -20,25 +20,26 @@ import {
 } from "@chakra-ui/react";
 // import { HamburgerIcon } from "@chakra-ui/icons";
 import {
-  BsHouseDoorFill,
-  BsPencilSquare,
-  BsDropletFill,
-  BsJournalText,
-  BsSearch,
   BsArrowLeftRight,
-  BsPeopleFill,
-  BsInfoCircleFill,
-  BsQuestionDiamondFill,
-  BsPersonCircle,
   BsBellFill,
-  BsGearFill,
-  BsEyeFill,
-  BsSpeedometer2,
-  BsBoxArrowRight,
   BsBoxArrowInRight,
-  BsList,
+  BsBoxArrowRight,
+  BsBuilding,
   BsChevronDown,
+  BsDropletFill,
   BsExclamationDiamond,
+  BsEyeFill,
+  BsGearFill,
+  BsHouseDoorFill,
+  BsInfoCircleFill,
+  BsJournalText,
+  BsList,
+  BsPencilSquare,
+  BsPeopleFill,
+  BsPersonCircle,
+  BsQuestionDiamondFill,
+  BsSearch,
+  BsSpeedometer2,
 } from "react-icons/bs";
 // import { UpdateUserEmailModal } from "components/admin/user-management/modal/update-user-email";
 import { LoadingModal } from "components/core/loading-modal";
@@ -425,7 +426,15 @@ export const NavBar = ({
             >
               Membership Summary
             </MenuItem>
-            {/* COSHH pages are SPA routes, so navigate client side */}
+            {/* institutions and COSHH pages are SPA routes, so navigate client side */}
+            <MenuItem
+              icon={<BsBuilding />}
+              {...menuItemStyles}
+              as={Link}
+              to="/institutions"
+            >
+              Institutions
+            </MenuItem>
             <MenuItem
               icon={<BsExclamationDiamond />}
               {...menuItemStyles}
