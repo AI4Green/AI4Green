@@ -565,3 +565,18 @@ def test_institution_role_required_redirects_without_the_role(app: Flask):
         with app.test_request_context():
             login_user(member)
             assert view(institution_id=999999).status_code == 302
+
+
+def test_only_site_admins_see_the_default_institution_member_list(app: Flask):
+    """Everyone is a member of it, so the list would show every user to everyone."""
+    member = _client(app, _user(app, "default_member"))
+    site_admin = _client(app, _user(app, "site_admin", site_admin=True))
+    with app.app_context():
+        default_id = services.institutions.get_default_institution().id
+    url = f"{BASE}/{default_id}"
+
+    detail = member.get(url).json
+    assert "members" not in detail
+    assert "workgroups" in detail
+    assert detail["memberCount"] > 1
+    assert "members" in site_admin.get(url).json
