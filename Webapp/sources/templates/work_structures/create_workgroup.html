@@ -11,8 +11,12 @@
         If you have any questions please email <a id="email-link" href="mailto:ai4green@nottingham.ac.uk">ai4green@nottingham.ac.uk</a>.</b>
     <form method="POST">
         {{ form.csrf_token }}
-{#        Institution:<br>#}
-{#        {{ form.institution }}<br><br>#}
+        Institution:<br>
+        {{ form.institution(id="institution") }}<br>
+        <small class="text-muted">
+            The workgroup belongs to this institution, and its Admins approve the request.
+            <a id="join-or-request-institution" href="/spa/institutions">Join or request an institution</a>
+        </small><br><br>
         Workgroup Name:<br>
         {{ form.workgroup }}<br>
         {% for error in form.workgroup.errors %}

@@ -1,10 +1,12 @@
 """
-Institutions and their memberships (docs/institutions-plan.md §3.1).
+Institutions, their memberships and their workgroup requests
+(docs/institutions-plan.md §3.1, §3.2).
 
 Anyone logged in can list and search Active institutions, request a new one and
 ask to join one. Site Admins approve, rename, archive and delete institutions;
-an institution's Admins edit its details and manage its members. The rules live
-in services.institutions; these routes only translate to and from JSON. Writes
+an institution's Admins edit its details, manage its members and decide its
+workgroup requests. The rules live in services.institutions and
+services.workgroup_requests; these routes only translate to and from JSON. Writes
 only accept JSON bodies.
 """
 
@@ -344,3 +346,92 @@ def remove_member(institution_id: int, membership_id: int) -> Response:
     membership = _membership_of(institution, membership_id)
     _run(services.institutions.remove_member, membership, _person())
     return jsonify({"message": "Membership ended."})
+
+
+# --- workgroup requests -----------------------------------------------------
+
+
+def _workgroup_request_dict(
+    workgroup_request: models.WorkGroupRequest,
+) -> Dict[str, Any]:
+    return {
+        "id": workgroup_request.id,
+        "name": workgroup_request.name,
+        "info": workgroup_request.info,
+        "requestedAt": workgroup_request.time.isoformat(),
+        "principalInvestigator": workgroup_request.pi.user.fullname,
+        "email": workgroup_request.pi.user.email,
+    }
+
+
+def _workgroup_approver_institution(institution_id: int) -> models.Institution:
+    """The institution, or 404; 403 unless the user approves its workgroups."""
+    institution = _visible_institution(institution_id)
+    if not services.institutions.can(
+        _person(), institution, InstitutionPermission.APPROVE_WORKGROUPS
+    ):
+        abort(403)
+    return institution
+
+
+def _workgroup_request_of(
+    institution: models.Institution, request_id: int
+) -> models.WorkGroupRequest:
+    """A workgroup request in this institution, or 404."""
+    workgroup_request = services.workgroup_requests.get_request(institution, request_id)
+    if workgroup_request is None:
+        abort(404)
+    return workgroup_request
+
+
+@institutions_api_bp.route("/<int:institution_id>/workgroup-requests", methods=["GET"])
+@login_required
+def list_workgroup_requests(institution_id: int) -> Response:
+    """Lists the workgroup requests waiting for the institution's Admins."""
+    institution = _workgroup_approver_institution(institution_id)
+    return jsonify(
+        [
+            _workgroup_request_dict(workgroup_request)
+            for workgroup_request in services.workgroup_requests.pending_requests(
+                institution
+            )
+        ]
+    )
+
+
+@institutions_api_bp.route(
+    "/<int:institution_id>/workgroup-requests/<int:request_id>/approve",
+    methods=["POST"],
+)
+@login_required
+def approve_workgroup_request(institution_id: int, request_id: int) -> Response:
+    """Approves a workgroup request, so the workgroup can be used."""
+    json_body()
+    institution = _workgroup_approver_institution(institution_id)
+    workgroup_request = _workgroup_request_of(institution, request_id)
+    _run(
+        services.workgroup_requests.decide_request,
+        workgroup_request,
+        True,
+        _person(),
+    )
+    return jsonify({"message": "The workgroup has been approved."})
+
+
+@institutions_api_bp.route(
+    "/<int:institution_id>/workgroup-requests/<int:request_id>/deny",
+    methods=["POST"],
+)
+@login_required
+def deny_workgroup_request(institution_id: int, request_id: int) -> Response:
+    """Denies a workgroup request; the workgroup is deleted."""
+    json_body()
+    institution = _workgroup_approver_institution(institution_id)
+    workgroup_request = _workgroup_request_of(institution, request_id)
+    _run(
+        services.workgroup_requests.decide_request,
+        workgroup_request,
+        False,
+        _person(),
+    )
+    return jsonify({"message": "The request has been denied."})

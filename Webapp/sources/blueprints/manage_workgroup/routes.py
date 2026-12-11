@@ -325,6 +325,13 @@ def change_status_from_request(
             )
         else:
             # user is joining workgroup and has no old role
+            refusal = services.workgroup_requests.join_refusal(
+                person, wg, inviting=True
+            )
+            if refusal:
+                # keep the request open so it can be approved once they've joined
+                db.session.rollback()
+                return jsonify({"feedback": refusal})
             new_role = "sm"
             request_type = "Request to join a Workgroup"
             info = f"Your request to join Workgroup {wg.name}, has been approved!"
@@ -399,6 +406,16 @@ def add_user_by_email(workgroup):
         )
 
     wg = services.workgroup.from_name(workgroup)
+    refusal = services.workgroup_requests.join_refusal(added_person, wg, inviting=True)
+    if refusal:
+        flash(refusal)
+        return redirect(
+            url_for(
+                "manage_workgroup.manage_workgroup",
+                workgroup=workgroup,
+                has_request="no",
+            )
+        )
     if not services.workgroup.get_user_type(workgroup, user):
         notification = services.notifications.add_user_by_email_request(
             added_person, wg, new_role_display_string

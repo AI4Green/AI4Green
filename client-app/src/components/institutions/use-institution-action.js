@@ -34,6 +34,7 @@ export const useInstitutionAction = (institutionId) => {
           refreshes.push(
             mutate(institutionFetchKeys.institution(institutionId)),
             mutate(institutionFetchKeys.pendingMemberships(institutionId)),
+            mutate(institutionFetchKeys.workgroupRequests(institutionId)),
           );
         }
         // the user's own memberships are listed by /api/users/me
