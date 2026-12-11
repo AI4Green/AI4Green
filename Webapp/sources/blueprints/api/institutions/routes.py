@@ -1,0 +1,340 @@
+"""
+Institutions and their memberships (docs/institutions-plan.md §3.1).
+
+Anyone logged in can list and search Active institutions, request a new one and
+ask to join one. Site Admins approve, rename, archive and delete institutions;
+an institution's Admins edit its details and manage its members. The rules live
+in services.institutions; these routes only translate to and from JSON. Writes
+only accept JSON bodies.
+"""
+
+from typing import Any, Dict, Optional
+
+from apiflask import abort
+from flask import Response, jsonify, request
+from flask_login import current_user, login_required
+from sources import models, services
+from sources.blueprints.api.utils import json_body
+from sources.decorators import api_institution_role_required, api_site_admin_required
+from sources.extensions import db
+from sources.services.institutions import InstitutionActionError, InstitutionPermission
+
+from . import institutions_api_bp
+
+# --- helpers ----------------------------------------------------------------
+
+
+def _person() -> models.Person:
+    return current_user.Person
+
+
+def _run(action, *args, **kwargs) -> Any:
+    """Calls a service action, turning its refusals into HTTP errors."""
+    try:
+        return action(*args, **kwargs)
+    except InstitutionActionError as error:
+        abort(error.status_code, error.message)
+
+
+def _visible_institution(institution_id: int) -> models.Institution:
+    """The institution, or 404 if it doesn't exist or the user can't see it."""
+    institution = services.institutions.get_institution(institution_id)
+    if institution is None or not services.institutions.can_view(
+        _person(), institution
+    ):
+        abort(404)
+    return institution
+
+
+def _membership_of(
+    institution: models.Institution, membership_id: int
+) -> models.InstitutionMembership:
+    """A membership of this institution, or 404."""
+    membership = db.session.get(models.InstitutionMembership, membership_id)
+    if membership is None or membership.institution_id != institution.id:
+        abort(404)
+    return membership
+
+
+def _parse_role(value: Any) -> models.InstitutionRole:
+    """An InstitutionRole from its name ("HS_ADMIN") or value ("H&S Admin")."""
+    for role in models.InstitutionRole:
+        if value in (role.name, role.value):
+            return role
+    abort(400, "Unknown role.")
+
+
+def _optional_text(data: Dict[str, Any], key: str) -> Optional[str]:
+    """A string field from the body, None if absent; 400 if it isn't text."""
+    value = data.get(key)
+    if value is not None and not isinstance(value, str):
+        abort(400, f"{key} must be text.")
+    return value
+
+
+def _membership_dict(
+    membership: Optional[models.InstitutionMembership], include_email: bool = False
+) -> Optional[Dict[str, Any]]:
+    if membership is None:
+        return None
+    result = {
+        "id": membership.id,
+        "personId": membership.person_id,
+        "fullName": membership.person.user.fullname,
+        "role": membership.role.value,
+        "status": membership.status.value,
+        "createdAt": membership.created_at.isoformat(),
+    }
+    if include_email:
+        result["email"] = membership.person.user.email
+    return result
+
+
+def _institution_dict(institution: models.Institution) -> Dict[str, Any]:
+    """An institution as the current user may see it."""
+    person = _person()
+    return {
+        "id": institution.id,
+        "name": institution.name,
+        "description": institution.description,
+        "contactEmail": institution.contact_email,
+        "status": institution.status.value,
+        "isDefault": institution.is_default,
+        "memberCount": services.institutions.member_count(institution),
+        "myMembership": _membership_dict(
+            services.institutions.get_membership(person, institution)
+        ),
+        "permissions": services.institutions.permissions_in(person, institution),
+    }
+
+
+def _institution_detail(institution: models.Institution) -> Dict[str, Any]:
+    """An institution with its members and workgroups, for those who may see them."""
+    result = _institution_dict(institution)
+    person = _person()
+    if services.institutions.can(
+        person, institution, InstitutionPermission.VIEW_MEMBERS
+    ):
+        manager = services.institutions.can_manage_institution(person, institution)
+        result["members"] = [
+            _membership_dict(membership, include_email=manager)
+            for membership in sorted(
+                institution.memberships, key=lambda m: m.person.user.fullname.lower()
+            )
+            if membership.status == models.MembershipStatus.ACTIVE
+        ]
+        result["workgroups"] = [
+            {"id": workgroup.id, "name": workgroup.name, "approved": workgroup.approved}
+            for workgroup in sorted(institution.WorkGroup, key=lambda w: w.name.lower())
+        ]
+    return result
+
+
+# --- institutions -----------------------------------------------------------
+
+
+@institutions_api_bp.route("/", methods=["GET"])
+@login_required
+def list_institutions() -> Response:
+    """
+    Lists institutions whose name contains ?q=. Everyone sees the Active ones
+    and their own Pending requests. Site Admins may pass ?status=PENDING,
+    ARCHIVED or ALL.
+    """
+    query = (request.args.get("q") or "").strip()
+    status_arg = (request.args.get("status") or "ACTIVE").upper()
+    if status_arg != "ACTIVE" and not services.institutions.is_site_admin(current_user):
+        abort(403, "Only Site Admins can list institutions by status.")
+    if status_arg == "ALL":
+        status = None
+    else:
+        try:
+            status = models.InstitutionStatus[status_arg]
+        except KeyError:
+            abort(400, "Unknown status.")
+    institutions = services.institutions.search(query, status)
+    if status_arg == "ACTIVE":
+        own_requests = [
+            institution
+            for institution in services.institutions.search(
+                query, models.InstitutionStatus.PENDING
+            )
+            if institution.created_by == _person().id
+        ]
+        institutions = own_requests + institutions
+    return jsonify([_institution_dict(institution) for institution in institutions])
+
+
+@institutions_api_bp.route("/", methods=["POST"])
+@login_required
+def request_institution() -> Response:
+    """Requests a new institution, which stays Pending until a Site Admin decides."""
+    data = json_body()
+    name = _optional_text(data, "name")
+    if not name:
+        abort(400, "An institution needs a name.")
+    institution = _run(
+        services.institutions.request_institution,
+        _person(),
+        name,
+        _optional_text(data, "description") or "",
+        _optional_text(data, "contactEmail") or "",
+    )
+    return jsonify(_institution_dict(institution)), 201
+
+
+@institutions_api_bp.route("/<int:institution_id>", methods=["GET"])
+@login_required
+def get_institution(institution_id: int) -> Response:
+    """Gets an institution; its members and workgroups are shown to members."""
+    return jsonify(_institution_detail(_visible_institution(institution_id)))
+
+
+@institutions_api_bp.route("/<int:institution_id>", methods=["PATCH"])
+@login_required
+def update_institution(institution_id: int) -> Response:
+    """
+    Changes an institution's description or contact email (its Admins), or its
+    name (Site Admins).
+    """
+    institution = _visible_institution(institution_id)
+    data = json_body()
+    _run(
+        services.institutions.update_institution,
+        institution,
+        _person(),
+        name=_optional_text(data, "name"),
+        description=_optional_text(data, "description"),
+        contact_email=_optional_text(data, "contactEmail"),
+    )
+    return jsonify(_institution_detail(institution))
+
+
+@institutions_api_bp.route("/<int:institution_id>/approve", methods=["POST"])
+@api_site_admin_required
+def approve_institution(institution_id: int) -> Response:
+    """Approves a Pending institution; its requester becomes its Admin."""
+    json_body()
+    institution = _visible_institution(institution_id)
+    _run(services.institutions.decide_institution, institution, True, _person())
+    return jsonify(_institution_dict(institution))
+
+
+@institutions_api_bp.route("/<int:institution_id>/deny", methods=["POST"])
+@api_site_admin_required
+def deny_institution(institution_id: int) -> Response:
+    """Denies a Pending institution, which is deleted."""
+    json_body()
+    institution = _visible_institution(institution_id)
+    _run(services.institutions.decide_institution, institution, False, _person())
+    return jsonify({"message": "The request has been denied."})
+
+
+@institutions_api_bp.route("/<int:institution_id>/archive", methods=["POST"])
+@api_site_admin_required
+def archive_institution(institution_id: int) -> Response:
+    """Archives an institution, which makes it read-only."""
+    json_body()
+    institution = _visible_institution(institution_id)
+    _run(services.institutions.archive_institution, institution, _person())
+    return jsonify(_institution_dict(institution))
+
+
+@institutions_api_bp.route("/<int:institution_id>", methods=["DELETE"])
+@api_site_admin_required
+def delete_institution(institution_id: int) -> Response:
+    """Deletes an institution that holds no workgroups, templates or members."""
+    institution = _visible_institution(institution_id)
+    _run(services.institutions.delete_institution, institution, _person())
+    return jsonify({"message": "Institution deleted."})
+
+
+# --- memberships ------------------------------------------------------------
+
+
+@institutions_api_bp.route("/<int:institution_id>/memberships", methods=["POST"])
+@login_required
+def request_membership(institution_id: int) -> Response:
+    """Asks to join an institution; its Admins decide."""
+    json_body()
+    institution = _visible_institution(institution_id)
+    membership = _run(services.institutions.request_membership, _person(), institution)
+    return jsonify(_membership_dict(membership)), 201
+
+
+@institutions_api_bp.route("/<int:institution_id>/memberships", methods=["GET"])
+@api_institution_role_required(models.InstitutionRole.ADMIN)
+def list_memberships(institution_id: int) -> Response:
+    """
+    Lists an institution's memberships for its Admins, with emails;
+    ?status=PENDING lists the requests waiting for a decision.
+    """
+    institution = services.institutions.get_institution(institution_id)
+    status_arg = request.args.get("status")
+    memberships = institution.memberships
+    if status_arg:
+        try:
+            status = models.MembershipStatus[status_arg.upper()]
+        except KeyError:
+            abort(400, "Unknown status.")
+        memberships = [m for m in memberships if m.status == status]
+    return jsonify(
+        [
+            _membership_dict(membership, include_email=True)
+            for membership in sorted(memberships, key=lambda m: m.created_at)
+        ]
+    )
+
+
+@institutions_api_bp.route(
+    "/<int:institution_id>/memberships/<int:membership_id>/approve",
+    methods=["POST"],
+)
+@login_required
+def approve_membership(institution_id: int, membership_id: int) -> Response:
+    """Approves a request to join."""
+    json_body()
+    institution = _visible_institution(institution_id)
+    membership = _membership_of(institution, membership_id)
+    _run(services.institutions.decide_membership, membership, True, _person())
+    return jsonify(_membership_dict(membership, include_email=True))
+
+
+@institutions_api_bp.route(
+    "/<int:institution_id>/memberships/<int:membership_id>/deny",
+    methods=["POST"],
+)
+@login_required
+def deny_membership(institution_id: int, membership_id: int) -> Response:
+    """Denies a request to join, which is deleted."""
+    json_body()
+    institution = _visible_institution(institution_id)
+    membership = _membership_of(institution, membership_id)
+    _run(services.institutions.decide_membership, membership, False, _person())
+    return jsonify({"message": "The request has been denied."})
+
+
+@institutions_api_bp.route(
+    "/<int:institution_id>/memberships/<int:membership_id>", methods=["PATCH"]
+)
+@login_required
+def set_member_role(institution_id: int, membership_id: int) -> Response:
+    """Changes a member's role: {"role": "H&S Admin"}."""
+    data = json_body()
+    institution = _visible_institution(institution_id)
+    membership = _membership_of(institution, membership_id)
+    role = _parse_role(data.get("role"))
+    _run(services.institutions.set_member_role, membership, role, _person())
+    return jsonify(_membership_dict(membership, include_email=True))
+
+
+@institutions_api_bp.route(
+    "/<int:institution_id>/memberships/<int:membership_id>", methods=["DELETE"]
+)
+@login_required
+def remove_member(institution_id: int, membership_id: int) -> Response:
+    """Removes a member (Admins), or leaves the institution (the member)."""
+    institution = _visible_institution(institution_id)
+    membership = _membership_of(institution, membership_id)
+    _run(services.institutions.remove_member, membership, _person())
+    return jsonify({"message": "Membership ended."})

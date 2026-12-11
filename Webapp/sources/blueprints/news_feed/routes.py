@@ -4,7 +4,7 @@ import pytz
 from flask import flash, redirect, request, url_for
 from flask_login import login_required
 from sources import models
-from sources.decorators import admin_required
+from sources.decorators import site_admin_required
 from sources.extensions import db
 
 from . import news_feed_bp
@@ -12,7 +12,7 @@ from . import news_feed_bp
 
 @news_feed_bp.route("/new_news_post", methods=["POST"])
 @login_required
-@admin_required
+@site_admin_required
 @news_feed_bp.doc(
     security="sessionAuth",
     description="Requires login and admin user role.",
@@ -37,7 +37,7 @@ def new_news_post():
 
 @news_feed_bp.route("/delete_news_post", methods=["POST"])
 @login_required
-@admin_required
+@site_admin_required
 @news_feed_bp.doc(
     security="sessionAuth",
     description="Requires login and admin user role.",

@@ -1,5 +1,5 @@
 from functools import wraps
-from typing import Any, Callable, Union
+from typing import Any, Callable, Optional, Union
 
 from apiflask import abort
 from flask import Response, flash, redirect, request, url_for
@@ -161,38 +161,18 @@ def workbook_member_required(f: Callable[..., Response]) -> Callable[..., Respon
     return decorated_function
 
 
-def _has_site_role(role_name: str) -> bool:
+def site_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
     """
-    Whether the current user is logged in and holds the given site-wide role.
-
-    Args:
-        role_name: The Role.name to check for, e.g. SiteRole.SITE_ADMIN.value.
+    Decorates a page route so only Site Admins can open it; anyone else is
+    redirected to the homepage.
 
     Returns:
-        True if the user is logged in with that role, False otherwise (including
-        for anonymous users, who have no Role).
-    """
-    return (
-        current_user.is_authenticated
-        and current_user.Role is not None
-        and current_user.Role.name == role_name
-    )
-
-
-def admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
-    """
-        Decorates function f to check whether user is an admin
-        and redirects to homepage if they are not.
-
-       The current user role is used to verify whether the user is an admin.
-
-    Returns:
-        redirect to home if user is not an admin
+        f, wrapped.
     """
 
     @wraps(f)
     def decorated_function(*args: Any, **kwargs: Any):
-        if not _has_site_role(models.SiteRole.SITE_ADMIN.value):
+        if not services.institutions.is_site_admin(current_user):
             flash("You do not have permission to view this page")
             return redirect(url_for("main.index"))
         return f(*args, **kwargs)
@@ -221,7 +201,69 @@ def hs_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
     return decorated_function
 
 
-def _api_permission_required(is_permitted: Callable[[], bool]) -> Callable:
+InstitutionResolver = Callable[..., Optional[models.Institution]]
+
+
+def institution_from(kwarg: str = "institution_id") -> InstitutionResolver:
+    """
+    An institution resolver for the institution decorators: looks the
+    institution up by the id in one of the route's URL variables.
+
+    Args:
+        kwarg: The URL variable holding the institution id.
+
+    Returns:
+        A function from the route's keyword arguments to the institution, or None.
+    """
+
+    def resolve(**kwargs: Any) -> Optional[models.Institution]:
+        try:
+            return services.institutions.get_institution(int(kwargs[kwarg]))
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    return resolve
+
+
+def _current_person() -> Optional[models.Person]:
+    return current_user.Person if current_user.is_authenticated else None
+
+
+def institution_role_required(
+    min_role: models.InstitutionRole,
+    institution_resolver: InstitutionResolver = institution_from(),
+) -> Callable:
+    """
+    Decorates a page route so only people holding at least a role in an
+    institution (and Site Admins) can open it; anyone else is redirected to
+    the homepage.
+
+    Args:
+        min_role: The lowest acceptable role.
+        institution_resolver: Finds the institution from the route's keyword
+            arguments; see institution_from.
+
+    Returns:
+        The decorator.
+    """
+
+    def decorator(f: Callable[..., Response]) -> Callable[..., Response]:
+        @wraps(f)
+        def decorated_function(*args: Any, **kwargs: Any):
+            institution = institution_resolver(**kwargs)
+            if institution is None or not services.institutions.has_institution_role(
+                _current_person(), institution, min_role
+            ):
+                flash("You do not have permission to view this page")
+                return redirect(url_for("main.index"))
+            return f(*args, **kwargs)
+
+        return decorated_function
+
+    return decorator
+
+
+def _api_permission_required(is_permitted: Callable[..., bool]) -> Callable:
     """
     Builds a decorator for JSON API routes that requires a permission.
 
@@ -230,7 +272,9 @@ def _api_permission_required(is_permitted: Callable[[], bool]) -> Callable:
     401 if the user is not logged in, 403 if they lack the permission.
 
     Args:
-        is_permitted: Called for each request; True if the current user may proceed.
+        is_permitted: Called with the route's keyword arguments for each
+            request; True if the current user may proceed. It may abort itself,
+            e.g. with 404.
 
     Returns:
         The decorator.
@@ -241,7 +285,7 @@ def _api_permission_required(is_permitted: Callable[[], bool]) -> Callable:
         def decorated_function(*args: Any, **kwargs: Any):
             if not current_user.is_authenticated:
                 abort(401)
-            if not is_permitted():
+            if not is_permitted(**kwargs):
                 abort(403, "You do not have permission to do this.")
             return f(*args, **kwargs)
 
@@ -250,7 +294,7 @@ def _api_permission_required(is_permitted: Callable[[], bool]) -> Callable:
     return decorator
 
 
-def api_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
+def api_site_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
     """
     Decorates a JSON API route so only Site Admins can call it.
 
@@ -258,7 +302,7 @@ def api_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
         f, wrapped to abort with 401 if not logged in or 403 if not a Site Admin.
     """
     return _api_permission_required(
-        lambda: _has_site_role(models.SiteRole.SITE_ADMIN.value)
+        lambda **_: services.institutions.is_site_admin(current_user)
     )(f)
 
 
@@ -269,4 +313,34 @@ def api_hs_admin_required(f: Callable[..., Response]) -> Callable[..., Response]
     Returns:
         f, wrapped to abort with 401 if not logged in or 403 if not an H&S Admin.
     """
-    return _api_permission_required(services.templates.is_hs_admin)(f)
+    return _api_permission_required(lambda **_: services.templates.is_hs_admin())(f)
+
+
+def api_institution_role_required(
+    min_role: models.InstitutionRole,
+    institution_resolver: InstitutionResolver = institution_from(),
+) -> Callable:
+    """
+    Decorates a JSON API route so only people holding at least a role in an
+    institution (and Site Admins) can call it: 401 if not logged in, 404 if the
+    institution doesn't exist or they can't see it, 403 if they lack the role.
+
+    Args:
+        min_role: The lowest acceptable role.
+        institution_resolver: Finds the institution from the route's keyword
+            arguments; see institution_from.
+
+    Returns:
+        The decorator.
+    """
+
+    def is_permitted(**kwargs: Any) -> bool:
+        institution = institution_resolver(**kwargs)
+        person = _current_person()
+        if institution is None or not services.institutions.can_view(
+            person, institution
+        ):
+            abort(404)
+        return services.institutions.has_institution_role(person, institution, min_role)
+
+    return _api_permission_required(is_permitted)

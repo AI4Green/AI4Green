@@ -15,7 +15,11 @@ from flask_login import login_user
 from pytest_mock import MockFixture
 from sources import models, services
 from sources.blueprints.admin_dashboard.routes import handle_new_workgroup_request
-from sources.decorators import admin_required, api_admin_required, api_hs_admin_required
+from sources.decorators import (
+    api_hs_admin_required,
+    api_site_admin_required,
+    site_admin_required,
+)
 from sources.extensions import db
 from sources.services.data_export.requests import NewRequest
 from sources.services.reaction import ReactionApprovalRequestSubmission
@@ -56,13 +60,11 @@ def _add_user_with_role(
             .one()
             .id
         )
-        if institution_role is not None and not user.Person.institution_memberships:
-            services.institutions.add_membership(
-                user.Person,
-                services.institutions.get_default_institution(),
-                role=institution_role,
-                commit=False,
-            )
+        if institution_role is not None:
+            # signing up made them a Member of the Default Institution
+            services.institutions.get_membership(
+                user.Person, services.institutions.get_default_institution()
+            ).role = institution_role
         db.session.commit()
         return user.Person
 
@@ -241,13 +243,13 @@ def _granted():
     return jsonify("Access Granted")
 
 
-def test_admin_required_redirects_anonymous_instead_of_erroring(app: Flask):
+def test_site_admin_required_redirects_anonymous_instead_of_erroring(app: Flask):
     with app.test_request_context():
-        response = admin_required(_granted)()
+        response = site_admin_required(_granted)()
     assert response.status_code == 302
 
 
-@pytest.mark.parametrize("decorator", [api_admin_required, api_hs_admin_required])
+@pytest.mark.parametrize("decorator", [api_site_admin_required, api_hs_admin_required])
 def test_api_role_decorators_return_401_when_anonymous(app: Flask, decorator):
     with app.test_request_context(), pytest.raises(HTTPError) as error:
         decorator(_granted)()
@@ -257,12 +259,12 @@ def test_api_role_decorators_return_401_when_anonymous(app: Flask, decorator):
 @pytest.mark.parametrize(
     "username, site_role, institution_role, decorator, expected_status",
     [
-        ("groundwork_standard", STANDARD, None, api_admin_required, 403),
+        ("groundwork_standard", STANDARD, None, api_site_admin_required, 403),
         ("groundwork_standard", STANDARD, None, api_hs_admin_required, 403),
-        ("groundwork_admin", SITE_ADMIN, None, api_admin_required, 200),
+        ("groundwork_admin", SITE_ADMIN, None, api_site_admin_required, 200),
         ("groundwork_admin", SITE_ADMIN, None, api_hs_admin_required, 403),
         ("groundwork_hs_admin", STANDARD, HS_ADMIN, api_hs_admin_required, 200),
-        ("groundwork_hs_admin", STANDARD, HS_ADMIN, api_admin_required, 403),
+        ("groundwork_hs_admin", STANDARD, HS_ADMIN, api_site_admin_required, 403),
         ("groundwork_inst_admin", STANDARD, INST_ADMIN, api_hs_admin_required, 200),
     ],
 )
@@ -298,4 +300,4 @@ def test_me_returns_site_role(
     login(client, username, PASSWORD)
     response = client.get("/api/users/me")
     assert response.status_code == 200
-    assert response.json["role"] == site_role.value
+    assert response.json["siteRole"] == site_role.value
