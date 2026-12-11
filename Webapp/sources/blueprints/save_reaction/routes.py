@@ -152,7 +152,7 @@ def autosave() -> Response:
         reactant_primary_keys_ls, polymer_indices
     )
     reactant_smiles_ls = [
-        smiles if type(smiles) == str else json.dumps(smiles)
+        smiles if isinstance(smiles, str) else json.dumps(smiles)
         for smiles in reactant_smiles_ls
     ]
     reactant_masses = get_data("reactantMasses")[:-1]
@@ -205,7 +205,7 @@ def autosave() -> Response:
         number_of_reactants=len(reactant_smiles_ls),
     )
     product_smiles_ls = [
-        smiles if type(smiles) == str else json.dumps(smiles)
+        smiles if isinstance(smiles, str) else json.dumps(smiles)
         for smiles in product_smiles_ls
     ]
     product_physical_form = get_data("productPhysicalForms")[:-1]
