@@ -29,3 +29,10 @@ STOCKED_COMPOUND_NAME = "Testoic Acid"
 STOCKED_COMPOUND_CAS = "123-45-5"
 UNSTOCKED_COMPOUND_NAME = "Testide"
 UNSTOCKED_COMPOUND_CAS = "123-45-8"
+
+# added by e2e/populate_database.py for the institution tests
+SITE_ADMIN_USERNAME = "e2e_site_admin"
+INSTITUTION_REQUESTER_USERNAME = "e2e_institution_requester"
+INSTITUTION_REQUESTER_FULLNAME = "E2E Institution Requester"
+INSTITUTION_COLLEAGUE_USERNAME = "e2e_institution_colleague"
+INSTITUTION_COLLEAGUE_FULLNAME = "E2E Institution Colleague"
