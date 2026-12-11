@@ -24,6 +24,16 @@ def list_all() -> List[models.User]:
 def add(
     username: str, email: str, fullname: str, password_data: str, person: models.Person
 ):
+    """
+    Adds a user for a person, who joins the Default Institution.
+
+    Args:
+        username: Their username.
+        email: Their email address.
+        fullname: Their full name.
+        password_data: Their password, to be hashed.
+        person: Their Person.
+    """
     models.User.create(
         username=username,
         email=email,
@@ -32,6 +42,7 @@ def add(
         password_hash=models.User.set_password(password_data),
         privacy_policy_accepted_on=datetime.now(),
     )
+    services.institutions.join_default_institution(person)
 
 
 def from_id(user_id: int) -> models.User:
