@@ -4,7 +4,7 @@ from flask import Response, flash, redirect, render_template, url_for
 from flask_login import login_required
 from sources import models, services
 from sources.auxiliary import get_notification_number, get_workgroups
-from sources.decorators import admin_required
+from sources.decorators import site_admin_required
 from sources.extensions import db
 
 from . import admin_dashboard_bp
@@ -16,7 +16,7 @@ from . import admin_dashboard_bp
     methods=["GET", "POST"],
 )
 @login_required
-@admin_required
+@site_admin_required
 @admin_dashboard_bp.doc(
     security="sessionAuth",
     description="Requires login and admin user role.",
@@ -71,7 +71,7 @@ def admin_dashboard(
 
 @admin_dashboard_bp.route("/admin_delete_user/<user_id>", methods=["GET", "POST"])
 @login_required
-@admin_required
+@site_admin_required
 @admin_dashboard_bp.doc(
     security="sessionAuth",
     description="Requires login and admin user role.",
