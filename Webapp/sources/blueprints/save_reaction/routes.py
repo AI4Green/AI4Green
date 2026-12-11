@@ -39,6 +39,14 @@ def new_reaction() -> Response:
     )
 
     abort_if_user_not_in_workbook(workgroup_name, workbook_name, workbook_object)
+    if services.workgroup_requests.is_pending(workbook_object.WorkGroup):
+        return jsonify(
+            {
+                "feedback": services.workgroup_requests.pending_message(
+                    workbook_object.WorkGroup
+                )
+            }
+        )
     reaction_name = sanitise_user_input(request.form["reactionName"])
     reaction_id = request.form["reactionID"]
 
@@ -454,6 +462,14 @@ def clone_reaction() -> Response:
         workgroup_name, workbook_name
     )
     abort_if_user_not_in_workbook(workgroup_name, workbook_name, workbook_object)
+    if services.workgroup_requests.is_pending(workbook_object.WorkGroup):
+        return jsonify(
+            {
+                "feedback": services.workgroup_requests.pending_message(
+                    workbook_object.WorkGroup
+                )
+            }
+        )
 
     creator = services.person.from_current_user_email()
 
