@@ -2,7 +2,6 @@ import {
   Button,
   Heading,
   HStack,
-  ListItem,
   Select,
   Table,
   TableContainer,
@@ -12,11 +11,9 @@ import {
   Th,
   Thead,
   Tr,
-  UnorderedList,
   VStack,
 } from "@chakra-ui/react";
 import { usePendingMemberships } from "api";
-import { Badge } from "components/core/Badge";
 import { Modal } from "components/core/modal";
 import { INSTITUTION_ROLES } from "constants";
 import { useBackendApi } from "contexts";
@@ -241,34 +238,3 @@ export const PendingRequests = ({ institution }) => {
     </VStack>
   );
 };
-
-/**
- * An institution's workgroups.
- *
- * @param {object} props
- * @param {object[]} props.workgroups `{ id, name, approved }` each.
- */
-export const WorkgroupsList = ({ workgroups }) => (
-  <VStack align="stretch" spacing={2}>
-    <Heading size="sm">Workgroups ({workgroups.length})</Heading>
-    {workgroups.length === 0 ? (
-      <Text fontSize="sm" color="gray.600">
-        This institution has no workgroups yet.
-      </Text>
-    ) : (
-      <UnorderedList spacing={1} aria-label="Workgroups">
-        {workgroups.map((workgroup) => (
-          <ListItem key={workgroup.id} fontSize="sm">
-            <HStack>
-              <Text>{workgroup.name}</Text>
-              {/* NULL means an older workgroup; false means awaiting approval */}
-              {workgroup.approved === false && (
-                <Badge label="Awaiting approval" colorScheme="orange" />
-              )}
-            </HStack>
-          </ListItem>
-        ))}
-      </UnorderedList>
-    )}
-  </VStack>
-);
