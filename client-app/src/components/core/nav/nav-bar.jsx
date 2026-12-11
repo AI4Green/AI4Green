@@ -447,7 +447,7 @@ export const NavBar = ({
                 Manage COSHH Templates
               </MenuItem>
             )}
-            {user.role === SITE_ROLES.Admin && (
+            {user.role === SITE_ROLES.SiteAdmin && (
               <MenuItem
                 icon={<BsSpeedometer2 />}
                 href="/admin_dashboard"

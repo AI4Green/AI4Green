@@ -120,6 +120,6 @@ class DataExportRequest(Model):
         "WorkGroup", backref="data_export_request", cascade="all, delete"
     )
     institution = db.Column(
-        db.ForeignKey("Institution.id", ondelete="CASCADE"), nullable=False, index=True
+        db.ForeignKey("Institution.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     Institution = db.relationship("Institution", backref="data_export_request")

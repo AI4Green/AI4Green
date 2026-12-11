@@ -3,7 +3,6 @@ from typing import List
 
 from sources import models, services
 from sources.extensions import db
-from sources.models.institution import DEFAULT_INSTITUTION_NAME
 from sqlalchemy import func
 
 
@@ -27,24 +26,6 @@ def from_name(name: str) -> models.WorkGroup:
 def from_id(id: int) -> models.WorkGroup:
     """Returns the database workgroup object from the id"""
     return db.session.query(models.WorkGroup).filter(models.WorkGroup.id == id).first()
-
-
-def get_default_institution() -> models.Institution:
-    """
-    Returns the institution new workgroups are created in. Everything else should
-    take its institution from the workgroup it belongs to.
-
-    Returns:
-        The default institution.
-
-    Raises:
-        sqlalchemy.exc.NoResultFound: if the database was not seeded with it.
-    """
-    return (
-        db.session.query(models.Institution)
-        .filter(models.Institution.name == DEFAULT_INSTITUTION_NAME)
-        .one()
-    )
 
 
 def get_new_workgroup_requests() -> List[models.WorkGroupRequest]:

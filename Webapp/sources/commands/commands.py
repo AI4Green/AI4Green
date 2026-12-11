@@ -6,9 +6,10 @@ from compound_database import Compound_database_extraction as CDE
 from compound_database import auxiliary, pubchem_download
 from flask import current_app
 from flask.cli import with_appcontext
-from sources import models
+from sources import models, services
 from sources.extensions import db
 from sqlalchemy import func
+from sqlalchemy.exc import NoResultFound
 
 
 @click.command("drop-db")
@@ -60,6 +61,9 @@ def seed_db() -> None:
     click.echo("Seeding user roles")
     CDE.seed_role_types()
 
+    click.echo("Seeding the default institution")
+    CDE.seed_default_institution()
+
     click.echo("Seeding compound data from pubchem download")
     compounds_file = os.path.join(
         auxiliary.compound_database_dir / "Pubchem-Database_db.xml"
@@ -92,7 +96,7 @@ def seed_users() -> None:
 @click.option(
     "--role",
     prompt=True,
-    type=click.Choice(["admin", "standard", "H&S admin"], case_sensitive=False),
+    type=click.Choice(["site admin", "standard", "H&S admin"], case_sensitive=False),
 )
 @with_appcontext
 def add_user(
@@ -100,7 +104,7 @@ def add_user(
     email: str,
     fullname: str,
     password: str,
-    role: Union[Literal["admin"], Literal["standard"], Literal["h&s admin"]],
+    role: Union[Literal["site admin"], Literal["standard"], Literal["h&s admin"]],
 ) -> None:
     """
     Adds a user to the database.
@@ -110,16 +114,23 @@ def add_user(
         email: Email for the user.
         fullname: Full name of the user.
         password: Password for the user.
-        role: Role to give the user.
+        role: Role to give the user. "H&S admin" is a Standard user who is an
+            H&S Admin of the Default Institution.
 
     """
+    is_hs_admin = role.lower() == models.InstitutionRole.HS_ADMIN.value.lower()
+    site_role_name = models.SiteRole.STANDARD.value if is_hs_admin else role
     role_model = (
         db.session.query(models.Role)
-        .filter(func.lower(models.Role.name) == role.lower())
+        .filter(func.lower(models.Role.name) == site_role_name.lower())
         .first()
     )
     if role_model is None:
-        raise ValueError(f"{role} not found, run `seed-db` first.")
+        raise ValueError(f"{site_role_name} not found, run `seed-db` first.")
+    try:
+        institution = services.institutions.get_default_institution()
+    except NoResultFound:
+        raise ValueError("No default institution found, run `seed-db` first.")
 
     person = models.Person.create()
     models.User.create(
@@ -130,6 +141,15 @@ def add_user(
         password_hash=models.User.set_password(password),
         role=role_model.id,
         is_verified=True,
+    )
+    services.institutions.add_membership(
+        person,
+        institution,
+        role=(
+            models.InstitutionRole.HS_ADMIN
+            if is_hs_admin
+            else models.InstitutionRole.MEMBER
+        ),
     )
     click.echo(f"Created {username}")
 

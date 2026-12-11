@@ -1,9 +1,9 @@
 """
 Extra seed data for the end-to-end tests, added on top of tests/populate_database.py.
 
-Production databases get the COSHH input types and the H&S Admin role from an
-Alembic migration, but the test database is built with ``db.create_all()``, so
-they are added here. Every function must run inside an app context.
+Production databases get the COSHH input types from an Alembic migration, but the
+test database is built with ``db.create_all()``, so they are added here. Every
+function must run inside an app context.
 """
 
 from datetime import datetime
@@ -23,8 +23,6 @@ from e2e.seed_data import (
 from sources import models, services
 from sources.extensions import db
 from tests import populate_database
-
-HS_ADMIN_ROLE = "H&S Admin"
 
 # copied from migrations/versions/13d40f5a5809_coshh_template.py, ids included
 COSHH_INPUT_TYPES = [
@@ -80,16 +78,12 @@ def _workgroup(name: str) -> models.WorkGroup:
 
 def add_coshh_data() -> None:
     """
-    Add what the COSHH tests need: the input types, an H&S admin who can design
-    templates, and a template with one section holding one optional text field.
+    Add what the COSHH tests need: the input types, an H&S admin (of the Default
+    Institution) who can design templates, and a template with one section
+    holding one optional text field.
     """
     for input_type_id, title in enumerate(COSHH_INPUT_TYPES, start=1):
         db.session.add(models.InputType(id=input_type_id, title=title))
-    hs_admin_role = models.Role.create(
-        name=HS_ADMIN_ROLE,
-        role_description="H&S Admin with permissions to design COSHH templates",
-    )
-
     populate_database.add_test_user(
         username=HS_ADMIN_USERNAME,
         email=f"{HS_ADMIN_USERNAME}@test.com",
@@ -98,14 +92,19 @@ def add_coshh_data() -> None:
         verified=True,
     )
     hs_admin = _user(HS_ADMIN_USERNAME)
-    hs_admin.role = hs_admin_role.id
+    services.institutions.add_membership(
+        hs_admin.Person,
+        services.institutions.get_default_institution(),
+        role=models.InstitutionRole.HS_ADMIN,
+        commit=False,
+    )
 
     template = models.COSHHTemplate(
         name=COSHH_TEMPLATE,
         description="Template seeded for the end-to-end tests",
         time_of_creation=datetime.now(),
         creator_id=hs_admin.id,
-        institution_id=db.session.query(models.Institution).first().id,
+        institution_id=services.institutions.get_default_institution().id,
     )
     section = models.Section(name=COSHH_SECTION, sort_order=1, template=template)
     db.session.add(

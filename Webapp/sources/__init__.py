@@ -65,6 +65,13 @@ def create_app(c: str = "dev") -> Flask:
         """
         return {**inject_session_context(app), "SPA_PREFIX": "/spa"}
 
+    # globals rather than context, so imported macros (e.g. the navbar) see them
+    from sources import models, services
+
+    app.jinja_env.globals.update(
+        SiteRole=models.SiteRole, is_hs_admin=services.templates.is_hs_admin
+    )
+
     with app.app_context():
         from sources.services.retrosynthesis.dashboard import init_dashboard
 

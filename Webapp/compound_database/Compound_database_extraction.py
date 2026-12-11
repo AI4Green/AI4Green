@@ -18,7 +18,6 @@ from lxml import etree as et
 from rdkit import Chem
 from sources import models
 from sources.extensions import db
-from sources.models.institution import DEFAULT_INSTITUTION_NAME
 from utilities import basedir, read_yaml
 
 ns = {
@@ -738,28 +737,49 @@ def seed_element_sustainability_data():
 
 def seed_role_types():
     """
-    Seeds role types to the database.
+    Seeds the site-wide role types to the database.
     """
-    models.Role.create(
-        commit=False,
-        name="Admin",
-        role_description="The site administrator with access to the administration tabs",
+    descriptions = {
+        models.SiteRole.SITE_ADMIN: "The site administrator with access to the administration tabs",
+        models.SiteRole.STANDARD: "The role assigned to new users signing up (PIs, SRs, SMs)",
+    }
+    for site_role, description in descriptions.items():
+        models.Role.create(
+            commit=False, name=site_role.value, role_description=description
+        )
+
+
+def seed_default_institution() -> models.Institution:
+    """
+    Seeds the Default Institution, which every user belongs to, unless the
+    database already has one.
+
+    Returns:
+        The default institution.
+    """
+    institution = (
+        db.session.query(models.Institution)
+        .filter(models.Institution.is_default.is_(True))
+        .first()
     )
-    models.Role.create(
-        commit=False,
-        name="Standard",
-        role_description="The role assigned to new users signing up (PIs, SRs, SMs)",
-    )
+    if institution is None:
+        institution = models.Institution.create(
+            commit=False,
+            name=models.DEFAULT_INSTITUTION_NAME,
+            time_of_creation=current_time,
+            status=models.InstitutionStatus.ACTIVE,
+            is_default=True,
+        )
+        db.session.flush()  # assign its id
+    return institution
 
 
 def seed_predefined_data():
     """
     Seeds predefined data to the database.
     """
-    # Adds an institution then reads the yaml and adds the contents from there
-    institution = models.Institution.create(
-        commit=False, name=DEFAULT_INSTITUTION_NAME, time_of_creation=current_time
-    )
+    # Gets the default institution then reads the yaml and adds the contents from there
+    institution = seed_default_institution()
 
     # Adding predefined data from the yaml file.
     seed_data_yaml_filepath = os.path.join(
@@ -783,10 +803,12 @@ def seed_predefined_data():
                 exit()
         p = models.Person.create(commit=False)
 
-        role = "Standard"
+        role = models.SiteRole.STANDARD
         if user["admin"] is True:
-            role = "Admin"
-        role = db.session.query(models.Role).filter(models.Role.name == role).first()
+            role = models.SiteRole.SITE_ADMIN
+        role = (
+            db.session.query(models.Role).filter(models.Role.name == role.value).first()
+        )
         models.User.create(
             commit=False,
             username=user["username"],
@@ -796,6 +818,14 @@ def seed_predefined_data():
             password_hash=models.User.set_password(user["password"]),
             role=role.id,
             is_verified=True,
+        )
+        models.InstitutionMembership.create(
+            commit=False,
+            person=p,
+            institution=institution,
+            role=models.InstitutionRole.MEMBER,
+            status=models.MembershipStatus.ACTIVE,
+            created_at=current_time,
         )
     if workgroups_to_add:
         for workgroup in workgroups_to_add.values():

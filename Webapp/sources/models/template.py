@@ -51,7 +51,7 @@ class Template(Model):
     creator = db.relationship("User", backref="templates")
 
     institution_id = db.Column(
-        db.Integer, db.ForeignKey("Institution.id", ondelete="CASCADE")
+        db.Integer, db.ForeignKey("Institution.id", ondelete="RESTRICT")
     )
     institution = db.relationship("Institution", backref="template")
 

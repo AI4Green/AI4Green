@@ -30,7 +30,7 @@ def me() -> Dict[str, Any]:
         "fullName": current_user.fullname,
         "userName": current_user.username,
         "email": current_user.email,
-        # site-wide role name ("Admin", "Standard" or "H&S Admin"), read by the nav bar
+        # site-wide role name (a SiteRole value), read by the nav bar
         "role": current_user.Role.name if current_user.Role is not None else None,
         "permissions": permissions,
         "workgroups": get_workgroups(),

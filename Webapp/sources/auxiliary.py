@@ -171,7 +171,7 @@ def security_admin_only() -> bool:
     Returns:
         True if user meets the criteria.
     """
-    return current_user.Role.name == "Admin"
+    return current_user.Role.name == models.SiteRole.SITE_ADMIN.value
 
 
 def security_pi_sr_workgroup(workgroup_name: str) -> bool:

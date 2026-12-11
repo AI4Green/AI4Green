@@ -140,7 +140,7 @@ def create_workgroup() -> Response:
             )
 
         # every workgroup is created in the default institution for now
-        institution = services.workgroup.get_default_institution()
+        institution = services.institutions.get_default_institution()
 
         # create new workgroup and request for admin
         current_time = datetime.now(pytz.timezone("Europe/London")).replace(tzinfo=None)
@@ -169,7 +169,7 @@ def create_workgroup() -> Response:
         admins = (
             db.session.query(models.User)
             .join(models.Role)
-            .filter(models.Role.name == "Admin")
+            .filter(models.Role.name == models.SiteRole.SITE_ADMIN.value)
             .all()
         )
         for admin in admins:

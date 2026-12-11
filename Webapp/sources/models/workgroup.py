@@ -18,7 +18,7 @@ class WorkGroup(Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.Text, nullable=False)
     institution = db.Column(
-        db.ForeignKey("Institution.id", ondelete="CASCADE"), nullable=False, index=True
+        db.ForeignKey("Institution.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     approved = db.Column(db.Boolean)
     time_of_creation = db.Column(db.DateTime)

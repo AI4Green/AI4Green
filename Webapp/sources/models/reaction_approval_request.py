@@ -89,7 +89,7 @@ class ReactionApprovalRequest(Model):
         "WorkGroup", backref="reaction_approval_request", cascade="all, delete"
     )
     institution = db.Column(
-        db.ForeignKey("Institution.id", ondelete="CASCADE"), nullable=False, index=True
+        db.ForeignKey("Institution.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     Institution = db.relationship("Institution", backref="reaction_approval_request")
 
