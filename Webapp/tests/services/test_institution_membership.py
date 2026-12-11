@@ -19,13 +19,23 @@ PASSWORD = "membership_pw"
 
 
 def _person(username: str) -> models.Person:
-    """Adds a verified user with no institution membership and returns their Person."""
+    """
+    Adds a verified user and returns their Person, who (like every new user) is an
+    Active Member of the Default Institution.
+    """
     return add_test_user(
         username=username,
         email=f"{username}@test.com",
         fullname=username,
         password=PASSWORD,
         verified=True,
+    )
+
+
+def _default_membership(person: models.Person) -> models.InstitutionMembership:
+    """A person's membership of the Default Institution."""
+    return services.institutions.get_membership(
+        person, services.institutions.get_default_institution()
     )
 
 
@@ -98,12 +108,9 @@ def test_default_institution_is_flagged_and_active(app: Flask):
 def test_has_role_in_any_institution(app: Flask, role, status, min_role, expected):
     with app.app_context():
         person = _person(f"membership_{role.name}_{status.name}".lower())
-        services.institutions.add_membership(
-            person,
-            services.institutions.get_default_institution(),
-            role=role,
-            status=status,
-        )
+        membership = _default_membership(person)
+        membership.role, membership.status = role, status
+        db.session.commit()
         assert (
             services.institutions.has_role_in_any_institution(person, min_role)
             is expected
@@ -123,7 +130,6 @@ def test_membership_is_unique_per_person_and_institution(app: Flask):
     with app.app_context():
         person = _person("membership_duplicate")
         institution = services.institutions.get_default_institution()
-        services.institutions.add_membership(person, institution)
         with pytest.raises(IntegrityError):
             with db.session.begin_nested():
                 services.institutions.add_membership(person, institution, commit=False)
@@ -134,9 +140,7 @@ def test_deleting_a_person_deletes_their_memberships(app: Flask):
     """The admin dashboard deletes users this way; memberships must not block it."""
     with app.app_context():
         person = _person("membership_deleted")
-        services.institutions.add_membership(
-            person, services.institutions.get_default_institution()
-        )
+        assert _default_membership(person) is not None
         person_id = person.id
         db.session.delete(person.user)
         db.session.delete(person)
@@ -277,11 +281,8 @@ def test_home_shows_admin_dashboard_link_to_site_admins(
 def test_home_shows_template_management_to_hs_admins(app: Flask, client: FlaskClient):
     with app.app_context():
         person = _person("membership_nav_hs_admin")
-        services.institutions.add_membership(
-            person,
-            services.institutions.get_default_institution(),
-            role=models.InstitutionRole.HS_ADMIN,
-        )
+        _default_membership(person).role = models.InstitutionRole.HS_ADMIN
+        db.session.commit()
     login(client, "membership_nav_hs_admin", PASSWORD)
     response = client.get("/home")
     assert b"Manage COSHH Templates" in response.data
