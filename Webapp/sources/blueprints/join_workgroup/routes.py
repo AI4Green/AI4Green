@@ -49,6 +49,14 @@ def join_workgroup(workgroup=None) -> Response:
         .first()
     )
 
+    if wg is None:
+        flash("This Workgroup does not exist.")
+        return redirect(url_for("main.index"))
+    refusal = services.workgroup_requests.join_refusal(person, wg)
+    if refusal:
+        flash(refusal)
+        return redirect(url_for("main.index"))
+
     # check to see if there is already an active request to join this workgroup from this user
     duplicates = (
         db.session.query(models.WGStatusRequest)
@@ -138,6 +146,12 @@ def join_workgroup_response(notification=None, decision=None):
 
         if decision == "accept":
             person = services.person.from_current_user_email()
+            refusal = services.workgroup_requests.join_refusal(person, workgroup)
+            if refusal:
+                # keep the invitation open so they can accept once they've joined
+                db.session.rollback()
+                flash(refusal)
+                return redirect(url_for("main.index"))
 
             user_type = wg_request.new_role
 
