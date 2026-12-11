@@ -1,0 +1,127 @@
+import { useBackendApi } from "contexts";
+import useSWR from "swr";
+
+/*
+ * Institutions API (Webapp/sources/blueprints/api/institutions).
+ *
+ * Anyone can list Active institutions, request a new one and ask to join one.
+ * An institution's Admins manage its members; the backend enforces every rule
+ * and each institution's `permissions` tells the UI which actions to show.
+ *
+ * Every write sends a JSON body (an empty one where there is nothing to send):
+ * the backend refuses anything else, which protects it from cross-site forms.
+ */
+
+/**
+ * Checks an id is a positive integer before it goes into a URL, so a bad value
+ * can't point the request at a different API route.
+ * @param {*} id An institution or membership id.
+ * @returns {number} The id.
+ * @throws {TypeError} If the id isn't a positive integer.
+ */
+const safeId = (id) => {
+  const number = Number(id);
+  if (!Number.isInteger(number) || number <= 0) {
+    throw new TypeError(`Invalid institution id: ${id}`);
+  }
+  return number;
+};
+
+const institutionPath = (institutionId) =>
+  `institutions/${safeId(institutionId)}`;
+
+const membershipPath = (institutionId, membershipId) =>
+  `${institutionPath(institutionId)}/memberships/${safeId(membershipId)}`;
+
+export const institutionFetchKeys = {
+  institutionsList: "institutions/",
+  institution: (institutionId) => institutionPath(institutionId),
+  pendingMemberships: (institutionId) =>
+    `${institutionPath(institutionId)}/memberships?status=PENDING`,
+};
+
+export const getInstitutionsApi = ({ api }) => ({
+  /** Requests a new institution: { name, description, contactEmail }. */
+  request: (values) => api.post("institutions/", { json: values }).json(),
+
+  /** Changes an institution's description or contact email. */
+  update: (institutionId, values) =>
+    api.patch(institutionPath(institutionId), { json: values }).json(),
+
+  /** Asks to join an institution. */
+  join: (institutionId) =>
+    api
+      .post(`${institutionPath(institutionId)}/memberships`, { json: {} })
+      .json(),
+
+  approveMembership: (institutionId, membershipId) =>
+    api
+      .post(`${membershipPath(institutionId, membershipId)}/approve`, {
+        json: {},
+      })
+      .json(),
+
+  denyMembership: (institutionId, membershipId) =>
+    api
+      .post(`${membershipPath(institutionId, membershipId)}/deny`, { json: {} })
+      .json(),
+
+  /** Changes a member's role, e.g. "H&S Admin". */
+  setRole: (institutionId, membershipId, role) =>
+    api
+      .patch(membershipPath(institutionId, membershipId), { json: { role } })
+      .json(),
+
+  /** Removes a member, or leaves the institution when it is your membership. */
+  removeMembership: (institutionId, membershipId) =>
+    api.delete(membershipPath(institutionId, membershipId)).json(),
+});
+
+/** Active institutions, plus the user's own Pending requests. */
+export const useInstitutionsList = () => {
+  const { apiFetcher } = useBackendApi();
+  return useSWR(institutionFetchKeys.institutionsList, apiFetcher, {
+    suspense: true,
+  });
+};
+
+/** One institution; members and workgroups are included for its members. */
+export const useInstitution = (institutionId) => {
+  const { apiFetcher } = useBackendApi();
+  return useSWR(
+    institutionId ? institutionFetchKeys.institution(institutionId) : null,
+    apiFetcher,
+    { suspense: true },
+  );
+};
+
+/**
+ * Requests to join an institution, for its Admins. Pass `enabled` false for
+ * anyone else: the backend would refuse them.
+ */
+export const usePendingMemberships = (institutionId, enabled) => {
+  const { apiFetcher } = useBackendApi();
+  return useSWR(
+    enabled ? institutionFetchKeys.pendingMemberships(institutionId) : null,
+    apiFetcher,
+    { suspense: true },
+  );
+};
+
+/**
+ * The message the backend gave for a refused request, or a fallback.
+ * @param {*} error An error thrown by ky.
+ * @param {string} fallback Text to show if the backend gave none.
+ * @returns {Promise<string>} The message.
+ */
+export const errorMessage = async (
+  error,
+  fallback = "Something went wrong.",
+) => {
+  try {
+    const body = await error?.response?.json();
+    return body?.message || fallback;
+  } catch {
+    return fallback;
+  }
+};

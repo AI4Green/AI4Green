@@ -4,6 +4,7 @@ export * from "./coshh-forms";
 export * from "./account";
 export * from "./field";
 export * from "./user";
+export * from "./institutions";
 export * from "./inventory";
 export * from "./search";
 export * from "./workup";
