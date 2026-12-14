@@ -16,9 +16,12 @@ import {
   ConfirmRemoval,
   MembersTable,
   PendingRequests,
-  WorkgroupsList,
 } from "components/institutions/members";
 import { useInstitutionAction } from "components/institutions/use-institution-action";
+import {
+  WorkgroupRequests,
+  WorkgroupsList,
+} from "components/institutions/workgroups";
 import {
   INSTITUTION_PERMISSIONS,
   INSTITUTION_STATUS,
@@ -113,7 +116,8 @@ const MembershipActions = ({ institution }) => {
 
 /**
  * An institution's page: its details, and for its members its members and
- * workgroups. Its Admins also manage members and requests to join here.
+ * workgroups. Its Admins also manage members, requests to join and requests
+ * for new workgroups here.
  */
 export const InstitutionPage = () => {
   const { institutionId } = useParams();
@@ -121,6 +125,15 @@ export const InstitutionPage = () => {
   const canManage = institution.permissions.includes(
     INSTITUTION_PERMISSIONS.ManageMembers,
   );
+  const canApproveWorkgroups = institution.permissions.includes(
+    INSTITUTION_PERMISSIONS.ApproveWorkgroups,
+  );
+  // Site Admins have every permission everywhere, but a workgroup can only be
+  // requested in an institution the user belongs to
+  const canRequestWorkgroup =
+    institution.status === INSTITUTION_STATUS.Active &&
+    institution.myMembership?.status === MEMBERSHIP_STATUS.Active &&
+    institution.permissions.includes(INSTITUTION_PERMISSIONS.RequestWorkgroup);
   const statusBadge = STATUS_BADGES[institution.status];
 
   return (
@@ -197,10 +210,20 @@ export const InstitutionPage = () => {
           <MembersTable institution={institution} canManage={canManage} />
         </>
       )}
+      {canApproveWorkgroups &&
+        institution.status === INSTITUTION_STATUS.Active && (
+          <>
+            <Divider />
+            <WorkgroupRequests institution={institution} />
+          </>
+        )}
       {institution.workgroups && (
         <>
           <Divider />
-          <WorkgroupsList workgroups={institution.workgroups} />
+          <WorkgroupsList
+            institution={institution}
+            canRequest={canRequestWorkgroup}
+          />
         </>
       )}
     </DefaultContentLayout>

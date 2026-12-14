@@ -16,7 +16,10 @@
 <body>
     <div class="container">
         <h2>{{ workgroup_selected }}</h2>
-        {% if approval_status == false %} <h6 style="color: red">Workgroup Pending Moderation</h6> {% endif %}
+        {% if approval_status == false %}
+            <h6 id="workgroup-pending-moderation" style="color: red">Workgroup Pending Moderation</h6>
+            <p>Workbooks and reactions can be created once the workgroup has been approved.</p>
+        {% endif %}
         <br>
         <div class="row">
             <div class="col-3">

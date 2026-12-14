@@ -5,7 +5,8 @@ import useSWR from "swr";
  * Institutions API (Webapp/sources/blueprints/api/institutions).
  *
  * Anyone can list Active institutions, request a new one and ask to join one.
- * An institution's Admins manage its members; the backend enforces every rule
+ * An institution's Admins manage its members and decide requests for new
+ * workgroups; the backend enforces every rule
  * and each institution's `permissions` tells the UI which actions to show.
  *
  * Every write sends a JSON body (an empty one where there is nothing to send):
@@ -38,7 +39,12 @@ export const institutionFetchKeys = {
   institution: (institutionId) => institutionPath(institutionId),
   pendingMemberships: (institutionId) =>
     `${institutionPath(institutionId)}/memberships?status=PENDING`,
+  workgroupRequests: (institutionId) =>
+    `${institutionPath(institutionId)}/workgroup-requests`,
 };
+
+const workgroupRequestPath = (institutionId, requestId) =>
+  `${institutionFetchKeys.workgroupRequests(institutionId)}/${safeId(requestId)}`;
 
 export const getInstitutionsApi = ({ api }) => ({
   /** Requests a new institution: { name, description, contactEmail }. */
@@ -75,6 +81,22 @@ export const getInstitutionsApi = ({ api }) => ({
   /** Removes a member, or leaves the institution when it is your membership. */
   removeMembership: (institutionId, membershipId) =>
     api.delete(membershipPath(institutionId, membershipId)).json(),
+
+  /** Approves a request for a new workgroup, so it can be used. */
+  approveWorkgroupRequest: (institutionId, requestId) =>
+    api
+      .post(`${workgroupRequestPath(institutionId, requestId)}/approve`, {
+        json: {},
+      })
+      .json(),
+
+  /** Denies a request for a new workgroup, which deletes the workgroup. */
+  denyWorkgroupRequest: (institutionId, requestId) =>
+    api
+      .post(`${workgroupRequestPath(institutionId, requestId)}/deny`, {
+        json: {},
+      })
+      .json(),
 });
 
 /** Active institutions, plus the user's own Pending requests. */
@@ -103,6 +125,19 @@ export const usePendingMemberships = (institutionId, enabled) => {
   const { apiFetcher } = useBackendApi();
   return useSWR(
     enabled ? institutionFetchKeys.pendingMemberships(institutionId) : null,
+    apiFetcher,
+    { suspense: true },
+  );
+};
+
+/**
+ * Requests for new workgroups in an institution, for those who approve them.
+ * Pass `enabled` false for anyone else: the backend would refuse them.
+ */
+export const useWorkgroupRequests = (institutionId, enabled) => {
+  const { apiFetcher } = useBackendApi();
+  return useSWR(
+    enabled ? institutionFetchKeys.workgroupRequests(institutionId) : null,
     apiFetcher,
     { suspense: true },
   );

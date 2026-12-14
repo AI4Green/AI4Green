@@ -53,6 +53,11 @@ def create_workbook(workgroup: str) -> Response:
         .filter(models.WorkGroup.name == workgroup_name)
         .first()
     )
+    if services.workgroup_requests.is_pending(workgroup):
+        flash(services.workgroup_requests.pending_message(workgroup))
+        return redirect(
+            url_for("workgroup.workgroup", workgroup_selected=workgroup_name)
+        )
     # on valid submit
     if request.method == "POST" and form.validate_on_submit():
         # validates against special characters in workbook name

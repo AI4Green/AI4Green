@@ -196,7 +196,9 @@ def test_admin_delete_user_redirects_anonymous_to_login(client: FlaskClient):
 def test_handle_workgroup_request_approve_then_reports_already_considered(
     app: Flask, no_side_effects
 ):
+    _add_user_with_role(app, "groundwork_site_admin", SITE_ADMIN)
     with app.test_request_context():
+        site_admin = services.user.from_email("groundwork_site_admin@test.com").Person
         institution = services.institutions.get_default_institution()
         workgroup = models.WorkGroup.create(
             name="Groundwork Request WG",
@@ -215,13 +217,13 @@ def test_handle_workgroup_request_approve_then_reports_already_considered(
         )
 
         message = handle_new_workgroup_request(
-            institution.name, "Groundwork Request WG", "approve"
+            institution.name, "Groundwork Request WG", "approve", site_admin
         )
         assert message == "This request has been approved"
         assert workgroup.approved is True
 
         message = handle_new_workgroup_request(
-            institution.name, "Groundwork Request WG", "approve"
+            institution.name, "Groundwork Request WG", "approve", site_admin
         )
         assert message == "This request has already been considered"
 
@@ -230,7 +232,7 @@ def test_handle_workgroup_request_unknown(app: Flask):
     with app.test_request_context():
         assert (
             handle_new_workgroup_request(
-                models.DEFAULT_INSTITUTION_NAME, "No Such WG", "deny"
+                models.DEFAULT_INSTITUTION_NAME, "No Such WG", "deny", None
             )
             == "This request could not be found"
         )

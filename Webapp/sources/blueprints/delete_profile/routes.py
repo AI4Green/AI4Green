@@ -88,20 +88,15 @@ def confirm_delete_profile() -> Response:
             for workbook in workbooks_to_remove:
                 person.workbook_user.remove(workbook)
 
-            # if wg orphaned send notification to admins
+            # if wg orphaned tell its institution's admins
             if len(wg.principal_investigator) == 0:
-                admins = (
-                    db.session.query(models.Person)
-                    .join(models.User)
-                    .join(models.Role)
-                    .filter(models.Role.name == models.SiteRole.SITE_ADMIN.value)
-                    .all()
-                )
+                admins = services.workgroup_requests.orphan_recipients(wg, person)
                 for admin in admins:
                     notification = models.Notification(
                         person=admin.id,
                         type="A Workgroup has been archived",
-                        info=f"A PI has deleted their profile and Workgroup, {wg.name}, has been archived.",
+                        info=f"A PI has deleted their profile and Workgroup, {wg.name}, "
+                        f"in {wg.Institution.name}, has been archived.",
                         time=datetime.now(),
                         status="active",
                     )
@@ -111,7 +106,7 @@ def confirm_delete_profile() -> Response:
                 for p in wg.senior_researcher:
                     p.workgroup_senior_researcher.remove(wg)
                 for p in wg.standard_member:
-                    p.workgroup_senior_researcher.remove(wg)
+                    p.workgroup_standard_member.remove(wg)
         for wg in wgs_sr:
             person.workgroup_senior_researcher.remove(wg)
             for workbook in wg.WorkBook:

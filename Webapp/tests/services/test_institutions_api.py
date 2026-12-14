@@ -4,8 +4,8 @@ membership lifecycles, notifications and audit events, /api/users/me, and that
 members of one institution can't see or manage another.
 """
 
-from itertools import count
 from typing import Any, Dict, List
+from uuid import uuid4
 
 import pytest
 from flask import Flask
@@ -19,7 +19,11 @@ from tests.utils import login
 
 PASSWORD = "institutions_pw"
 BASE = "/api/institutions"
-_unique = count()
+
+
+def _unique() -> str:
+    """A suffix for names that must be unique across the whole test session."""
+    return uuid4().hex[:8]
 
 
 # --- fixtures and helpers ---------------------------------------------------
@@ -36,7 +40,7 @@ def audit_messages(mocker: MockFixture) -> List[Any]:
 
 def _user(app: Flask, prefix: str, site_admin: bool = False) -> str:
     """Adds a verified user (a Default Institution member) and returns the username."""
-    username = f"inst_{prefix}_{next(_unique)}"
+    username = f"inst_{prefix}_{_unique()}"
     with app.app_context():
         person = add_test_user(
             username=username,
@@ -76,7 +80,7 @@ def _institution(app: Flask, name_prefix: str = "University") -> Dict[str, Any]:
     site_admin = _client(app, _user(app, "site_admin", site_admin=True))
     admin_name = _user(app, "admin")
     admin = _client(app, admin_name)
-    name = f"{name_prefix} {next(_unique)}"
+    name = f"{name_prefix} {_unique()}"
     response = admin.post(BASE + "/", json={"name": name})
     assert response.status_code == 201, response.json
     institution_id = response.json["id"]
@@ -139,7 +143,7 @@ def test_requested_institution_is_pending_and_hidden(app: Flask):
     site_admin_name = _user(app, "site_admin", site_admin=True)
     requester = _client(app, requester_name)
     outsider = _client(app, _user(app, "outsider"))
-    name = f"Pending College {next(_unique)}"
+    name = f"Pending College {_unique()}"
 
     response = requester.post(
         BASE + "/",
@@ -177,7 +181,7 @@ def test_requested_institution_is_pending_and_hidden(app: Flask):
 )
 def test_institution_names_must_be_unique_once_normalised(app: Flask, variant):
     client = _client(app, _user(app, "dup"))
-    name = f"Unique Name {next(_unique)}"
+    name = f"Unique Name {_unique()}"
     assert client.post(BASE + "/", json={"name": name}).status_code == 201
     response = client.post(BASE + "/", json={"name": variant(name)})
     assert response.status_code == 409
@@ -195,7 +199,7 @@ def test_only_site_admins_decide_institution_requests(app: Flask, audit_messages
     requester_name = _user(app, "requester")
     requester = _client(app, requester_name)
     institution_id = requester.post(
-        BASE + "/", json={"name": f"Decided {next(_unique)}"}
+        BASE + "/", json={"name": f"Decided {_unique()}"}
     ).json["id"]
 
     assert (
@@ -225,7 +229,7 @@ def test_denied_institution_is_deleted(app: Flask):
     requester_name = _user(app, "requester")
     requester = _client(app, requester_name)
     institution_id = requester.post(
-        BASE + "/", json={"name": f"Denied {next(_unique)}"}
+        BASE + "/", json={"name": f"Denied {_unique()}"}
     ).json["id"]
     site_admin = _client(app, _user(app, "site_admin", site_admin=True))
     assert site_admin.post(f"{BASE}/{institution_id}/deny", json={}).status_code == 200
@@ -389,7 +393,7 @@ def test_admins_edit_details_but_only_site_admins_rename(app: Flask):
     assert inst["admin"].patch(url, json={"name": "Renamed"}).status_code == 403
     # sending the current name back isn't a rename
     assert inst["admin"].patch(url, json={"name": inst["name"]}).status_code == 200
-    new_name = f"Renamed University {next(_unique)}"
+    new_name = f"Renamed University {_unique()}"
     response = inst["site_admin"].patch(url, json={"name": new_name})
     assert response.status_code == 200
     assert response.json["name"] == new_name
@@ -416,7 +420,7 @@ def test_only_empty_institutions_can_be_deleted(app: Flask):
     assert inst["site_admin"].delete(f"{BASE}/{inst['id']}").status_code == 409
 
     requester = _client(app, _user(app, "empty"))
-    empty_id = requester.post(BASE + "/", json={"name": f"Empty {next(_unique)}"}).json[
+    empty_id = requester.post(BASE + "/", json={"name": f"Empty {_unique()}"}).json[
         "id"
     ]
     assert (

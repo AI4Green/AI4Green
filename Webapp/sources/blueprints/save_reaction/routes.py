@@ -39,6 +39,14 @@ def new_reaction() -> Response:
     )
 
     abort_if_user_not_in_workbook(workgroup_name, workbook_name, workbook_object)
+    if services.workgroup_requests.is_pending(workbook_object.WorkGroup):
+        return jsonify(
+            {
+                "feedback": services.workgroup_requests.pending_message(
+                    workbook_object.WorkGroup
+                )
+            }
+        )
     reaction_name = sanitise_user_input(request.form["reactionName"])
     reaction_id = request.form["reactionID"]
 
@@ -152,7 +160,7 @@ def autosave() -> Response:
         reactant_primary_keys_ls, polymer_indices
     )
     reactant_smiles_ls = [
-        smiles if type(smiles) == str else json.dumps(smiles)
+        smiles if isinstance(smiles, str) else json.dumps(smiles)
         for smiles in reactant_smiles_ls
     ]
     reactant_masses = get_data("reactantMasses")[:-1]
@@ -205,7 +213,7 @@ def autosave() -> Response:
         number_of_reactants=len(reactant_smiles_ls),
     )
     product_smiles_ls = [
-        smiles if type(smiles) == str else json.dumps(smiles)
+        smiles if isinstance(smiles, str) else json.dumps(smiles)
         for smiles in product_smiles_ls
     ]
     product_physical_form = get_data("productPhysicalForms")[:-1]
@@ -454,6 +462,14 @@ def clone_reaction() -> Response:
         workgroup_name, workbook_name
     )
     abort_if_user_not_in_workbook(workgroup_name, workbook_name, workbook_object)
+    if services.workgroup_requests.is_pending(workbook_object.WorkGroup):
+        return jsonify(
+            {
+                "feedback": services.workgroup_requests.pending_message(
+                    workbook_object.WorkGroup
+                )
+            }
+        )
 
     creator = services.person.from_current_user_email()
 

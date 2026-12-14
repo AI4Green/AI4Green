@@ -1,7 +1,8 @@
 """
 Page objects for institutions in the React app: the Institutions page, where
 users search for institutions, ask to join one or request a new one, and an
-institution's own page, where its Admins manage members.
+institution's own page, where its Admins manage members and approve
+workgroups.
 """
 
 from e2e.pages.base_page import BasePage
@@ -81,7 +82,7 @@ class InstitutionsPage(BasePage):
 
 
 class InstitutionPage(BasePage):
-    """One institution's page: details, members and requests to join."""
+    """One institution's page: details, members, workgroups and requests."""
 
     def heading(self, name: str) -> Locator:
         """The institution's name as the page heading."""
@@ -117,3 +118,26 @@ class InstitutionPage(BasePage):
             Locator for the dropdown.
         """
         return self.page.get_by_label(f"Role of {fullname}")
+
+    @property
+    def workgroup_requests(self) -> Locator:
+        """The table of workgroups waiting for approval, shown to Admins."""
+        return self.page.get_by_role("table", name="Workgroup requests")
+
+    def approve_workgroup(self, name: str) -> None:
+        """
+        Approve a request for a new workgroup.
+
+        Args:
+            name: The workgroup's name.
+        """
+        self.page.get_by_role("button", name=f"Approve workgroup {name}").click()
+
+    @property
+    def workgroups(self) -> Locator:
+        """The list of the institution's workgroups."""
+        return self.page.get_by_role("list", name="Workgroups")
+
+    def request_workgroup(self) -> None:
+        """Follow the link to request a workgroup in this institution."""
+        self.page.get_by_role("link", name="Request a workgroup").click()
