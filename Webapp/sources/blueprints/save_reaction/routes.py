@@ -7,7 +7,8 @@ from datetime import datetime
 import pytz
 from flask import Response, json, jsonify, request
 from flask_api import status
-from flask_login import login_required
+from flask_login import current_user, login_required
+from markupsafe import escape
 from sources import models, services
 from sources.auxiliary import (
     abort_if_user_not_in_workbook,
@@ -39,14 +40,12 @@ def new_reaction() -> Response:
     )
 
     abort_if_user_not_in_workbook(workgroup_name, workbook_name, workbook_object)
-    if services.workgroup_requests.is_pending(workbook_object.WorkGroup):
-        return jsonify(
-            {
-                "feedback": services.workgroup_requests.pending_message(
-                    workbook_object.WorkGroup
-                )
-            }
-        )
+    refusal = services.workgroup_requests.creation_refusal(
+        current_user.Person, workbook_object.WorkGroup
+    )
+    if refusal:
+        # the page shows feedback as HTML, and institution names are free text
+        return jsonify({"feedback": str(escape(refusal))})
     reaction_name = sanitise_user_input(request.form["reactionName"])
     reaction_id = request.form["reactionID"]
 
@@ -462,14 +461,12 @@ def clone_reaction() -> Response:
         workgroup_name, workbook_name
     )
     abort_if_user_not_in_workbook(workgroup_name, workbook_name, workbook_object)
-    if services.workgroup_requests.is_pending(workbook_object.WorkGroup):
-        return jsonify(
-            {
-                "feedback": services.workgroup_requests.pending_message(
-                    workbook_object.WorkGroup
-                )
-            }
-        )
+    refusal = services.workgroup_requests.creation_refusal(
+        current_user.Person, workbook_object.WorkGroup
+    )
+    if refusal:
+        # the page shows feedback as HTML, and institution names are free text
+        return jsonify({"feedback": str(escape(refusal))})
 
     creator = services.person.from_current_user_email()
 
