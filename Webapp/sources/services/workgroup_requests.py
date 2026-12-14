@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import List, Optional
 
 import pytz
+from markupsafe import escape
 from sources import models, services
 from sources.auxiliary import sanitise_user_input
 from sources.extensions import db
@@ -213,8 +214,9 @@ def request_workgroup(
     _notify(
         services.institutions.admins_of(institution),
         "New Workgroup Request",
-        f"{person.user.fullname} has requested a new Workgroup, {name}, in "
-        f"{institution.name}. {_where_to_decide(institution)}",
+        f"{escape(person.user.fullname)} has requested a new Workgroup, "
+        f"{escape(name)}, in {escape(institution.name)}. "
+        f"{_where_to_decide(institution)}",
         wg_request="yes",
     )
     db.session.commit()
@@ -349,7 +351,8 @@ def decide_request(
     _notify(
         [pi],
         "Your Request to Create a Workgroup",
-        f"Your Workgroup request for {name} at {institution.name} has been "
+        f"Your Workgroup request for {escape(name)} at {escape(institution.name)} "
+        "has been "
         f"{'approved' if approve else 'denied'}.",
     )
     if approve:
