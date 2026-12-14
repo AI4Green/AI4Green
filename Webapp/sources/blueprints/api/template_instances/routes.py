@@ -78,7 +78,11 @@ def _reaction_from_names(data: Dict[str, Any]) -> models.Reaction:
 @template_instances_api_bp.route("/", methods=["POST"])
 @login_required
 def save_new_instance() -> Response:
-    """Creates a COSHH form from a template, for a reaction or standalone."""
+    """
+    Creates a COSHH form from a template, for a reaction or standalone. A
+    standalone form may name its institution with institutionId; otherwise it
+    belongs to its template's institution or the Default Institution.
+    """
     data: Dict[str, Any] = json_body()
     template_type = data.get("templateType")
     template_id = data.get("templateId")
@@ -90,10 +94,18 @@ def save_new_instance() -> Response:
             reaction = _reaction_from_names(data)
             if not services.reaction.check_current_user_is_creator(reaction):
                 abort(404)
+        institution_id = data.get("institutionId")
+        if institution_id is not None and (
+            not isinstance(institution_id, int) or isinstance(institution_id, bool)
+        ):
+            abort(400, "institutionId must be a number.")
         # todo: enforce no duplicates
-        new_instance = services.template_instances.add_new_coshh_instance(
-            template_id, reaction
-        )
+        try:
+            new_instance = services.template_instances.add_new_coshh_instance(
+                template_id, reaction, institution_id
+            )
+        except services.template_instances.InstanceRefused as refused:
+            abort(refused.status_code, refused.message)
         if new_instance is None:
             abort(404)
         return jsonify(new_instance)
