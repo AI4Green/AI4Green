@@ -405,6 +405,42 @@ def has_role_in_any_institution(
     ).scalar()
 
 
+def membership_required() -> bool:
+    """
+    Whether creating workbooks, reactions and COSHH forms needs membership of
+    their institution: the INSTITUTION_MEMBERSHIP_REQUIRED setting, off until
+    the membership backfill has been verified in production.
+    """
+    return bool(current_app.config.get("INSTITUTION_MEMBERSHIP_REQUIRED", False))
+
+
+def membership_refusal(
+    person: Optional[models.Person], institution: models.Institution, place: str
+) -> Optional[str]:
+    """
+    Why a person can't create workbooks, reactions or COSHH forms in an
+    institution, or None if they can: they must be an Active member of it,
+    when membership_required(). Site Admins always can.
+
+    Args:
+        person: Who is creating something.
+        institution: The institution it would belong to.
+        place: Where they are working, for the message, e.g. "the Workgroup X".
+
+    Returns:
+        A message to show, or None.
+    """
+    if not membership_required() or has_institution_role(
+        person, institution, models.InstitutionRole.MEMBER
+    ):
+        return None
+    return (
+        f"{place[0].upper()}{place[1:]} belongs to {institution.name}. Only its "
+        "members can create workbooks, reactions or COSHH forms there. Ask to "
+        "join it from the Institutions page."
+    )
+
+
 # --- membership -------------------------------------------------------------
 
 
