@@ -118,6 +118,33 @@ def _institution_dict(institution: models.Institution) -> Dict[str, Any]:
     }
 
 
+def _site_admin_summary(institution: models.Institution) -> Dict[str, Any]:
+    """What Site Admins see of every institution when managing them."""
+    creator = institution.creator
+    return {
+        "workgroupCount": len(institution.WorkGroup),
+        "admins": [
+            {"fullName": person.user.fullname, "email": person.user.email}
+            for person in sorted(
+                services.institutions.admins_of(institution)
+                if not institution.is_default
+                else [],
+                key=lambda p: p.user.fullname.lower(),
+            )
+        ],
+        "requestedBy": (
+            {"fullName": creator.user.fullname, "email": creator.user.email}
+            if creator is not None
+            else None
+        ),
+        "createdAt": (
+            institution.time_of_creation.isoformat()
+            if institution.time_of_creation
+            else None
+        ),
+    }
+
+
 def _institution_detail(institution: models.Institution) -> Dict[str, Any]:
     """
     An institution with its members and workgroups, for those who may see them.
@@ -155,7 +182,8 @@ def list_institutions() -> Response:
     """
     Lists institutions whose name contains ?q=. Everyone sees the Active ones
     and their own Pending requests. Site Admins may pass ?status=PENDING,
-    ARCHIVED or ALL.
+    ARCHIVED or ALL, and also see each one's workgroup count, Admins and
+    requester.
     """
     query = (request.args.get("q") or "").strip()
     status_arg = (request.args.get("status") or "ACTIVE").upper()
@@ -178,7 +206,16 @@ def list_institutions() -> Response:
             if institution.created_by == _person().id
         ]
         institutions = own_requests + institutions
-    return jsonify([_institution_dict(institution) for institution in institutions])
+    site_admin = services.institutions.is_site_admin(current_user)
+    return jsonify(
+        [
+            {
+                **_institution_dict(institution),
+                **(_site_admin_summary(institution) if site_admin else {}),
+            }
+            for institution in institutions
+        ]
+    )
 
 
 @institutions_api_bp.route("/", methods=["POST"])
@@ -354,6 +391,22 @@ def remove_member(institution_id: int, membership_id: int) -> Response:
     membership = _membership_of(institution, membership_id)
     _run(services.institutions.remove_member, membership, _person())
     return jsonify({"message": "Membership ended."})
+
+
+@institutions_api_bp.route("/<int:institution_id>/admins", methods=["POST"])
+@api_site_admin_required
+def assign_admin(institution_id: int) -> Response:
+    """
+    A Site Admin makes someone an Admin: {"email": ...}. They are added to the
+    institution if they aren't a member.
+    """
+    data = json_body()
+    institution = _visible_institution(institution_id)
+    email = _optional_text(data, "email")
+    if not email:
+        abort(400, "Give the new Admin's email address.")
+    membership = _run(services.institutions.assign_admin, institution, email, _person())
+    return jsonify(_membership_dict(membership, include_email=True))
 
 
 # --- the default COSHH template ---------------------------------------------

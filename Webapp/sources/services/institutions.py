@@ -657,6 +657,72 @@ def set_member_role(
     )
 
 
+def assign_admin(
+    institution: models.Institution, email: str, actor: models.Person
+) -> models.InstitutionMembership:
+    """
+    A Site Admin makes someone an Admin of an institution: promoting a member,
+    approving a pending request, or adding someone who isn't a member yet. With
+    set_member_role this transfers an institution to a new Admin.
+
+    Args:
+        institution: An Active institution other than the Default Institution.
+        email: The new Admin's email address.
+        actor: The Site Admin.
+
+    Returns:
+        Their Active Admin membership.
+    """
+    _require(_person_is_site_admin(actor))
+    if institution.is_default:
+        raise InstitutionActionError(
+            "Site Admins act as the Default Institution's Admins.", 409
+        )
+    if institution.status != models.InstitutionStatus.ACTIVE:
+        raise InstitutionActionError(
+            "Only an Active institution can be given an Admin.", 409
+        )
+    user = services.user.from_email((email or "").strip())
+    if user is None:
+        raise InstitutionActionError("No user has that email address.", 404)
+    person = user.Person
+    membership = get_membership(person, institution)
+    old_role = None
+    if membership is None:
+        membership = add_membership(
+            person,
+            institution,
+            role=models.InstitutionRole.ADMIN,
+            approved_by=actor,
+            commit=False,
+        )
+    else:
+        if membership.status == models.MembershipStatus.ACTIVE:
+            if membership.role == models.InstitutionRole.ADMIN:
+                raise InstitutionActionError(
+                    f"{user.fullname} is already an Admin.", 409
+                )
+            old_role = membership.role.value
+        membership.role = models.InstitutionRole.ADMIN
+        membership.status = models.MembershipStatus.ACTIVE
+        membership.approved_by = actor.id
+    _notify(
+        [person],
+        "Institution Role Change",
+        f"You are now an Admin of {escape(institution.name)}.",
+    )
+    db.session.commit()
+    services.institution_history.record(
+        actor,
+        institution,
+        "Admin Assigned",
+        member=person,
+        old_role=old_role,
+        new_role=models.InstitutionRole.ADMIN.value,
+    )
+    return membership
+
+
 def _protect_last_admin(membership: models.InstitutionMembership) -> None:
     """Refuses to remove or demote the only Active Admin of an institution."""
     if (
