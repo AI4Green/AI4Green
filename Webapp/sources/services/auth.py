@@ -1,10 +1,10 @@
-from datetime import datetime
 import os
+from datetime import datetime
 from urllib.parse import urlparse
 
-from flask import Markup, abort, flash, redirect, request, session, url_for, current_app
-from flask_login import current_user, login_user
 import ipinfo
+from flask import Markup, abort, current_app, flash, redirect, request, url_for
+from flask_login import current_user, login_user
 from sources import models, services
 from sources.auxiliary import abort_if_user_not_in_workbook
 from sources.extensions import db
@@ -68,13 +68,6 @@ def verify_login(form) -> redirect:
             return redirect(url_for("main.index"))
 
         login_user(user, remember=form.remember_me.data)
-        role = (
-            db.session.query(models.Role)
-            .join(models.User)
-            .filter(models.User.email == current_user.email)
-            .first()
-        )
-        session["role"] = role.name
         """If the username and password are both correct, then the login_user() function
         from Flask-Login is called. This function will register the user as logged in,
         which means that any future pages the user navigates to will have the current_user

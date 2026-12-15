@@ -164,16 +164,6 @@ def sanitise_user_input(input: str) -> str:
     return " ".join(input.split())
 
 
-def security_admin_only() -> bool:
-    """
-    Checks if the current user is an Admin.
-
-    Returns:
-        True if user meets the criteria.
-    """
-    return current_user.Role.name == models.SiteRole.SITE_ADMIN.value
-
-
 def security_pi_sr_workgroup(workgroup_name: str) -> bool:
     """
     Checks if a user is a pi or sr of workgroup.

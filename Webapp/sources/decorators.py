@@ -180,27 +180,6 @@ def site_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
     return decorated_function
 
 
-def hs_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
-    """
-        Decorates function f to check whether user is an H&S admin
-        and redirects to homepage if they are not.
-
-       The current user role is used to verify whether the user is an admin.
-
-    Returns:
-        redirect to home if user is not an admin
-    """
-
-    @wraps(f)
-    def decorated_function(*args: Any, **kwargs: Any):
-        if not services.templates.is_hs_admin():
-            flash("You do not have permission to view this page")
-            return redirect(url_for("main.index"))
-        return f(*args, **kwargs)
-
-    return decorated_function
-
-
 InstitutionResolver = Callable[..., Optional[models.Institution]]
 
 
@@ -304,16 +283,6 @@ def api_site_admin_required(f: Callable[..., Response]) -> Callable[..., Respons
     return _api_permission_required(
         lambda **_: services.institutions.is_site_admin(current_user)
     )(f)
-
-
-def api_hs_admin_required(f: Callable[..., Response]) -> Callable[..., Response]:
-    """
-    Decorates a JSON API route so only H&S Admins (of any institution) can call it.
-
-    Returns:
-        f, wrapped to abort with 401 if not logged in or 403 if not an H&S Admin.
-    """
-    return _api_permission_required(lambda **_: services.templates.is_hs_admin())(f)
 
 
 def api_institution_role_required(
