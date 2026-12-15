@@ -15,8 +15,11 @@ import {
 } from "constants";
 import { useUser } from "contexts";
 import {
+  FaBuilding,
   FaCheck,
+  FaCopy,
   FaDraftingCompass,
+  FaGlobe,
   FaLink,
   FaPaperPlane,
   FaTimes,
@@ -51,6 +54,25 @@ export const coshhFormColumns = [
     ),
     meta: {
       width: "sm",
+    },
+  },
+  {
+    // stock templates are shared with every institution
+    accessorKey: "scope",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Scope" />
+    ),
+    cell: ({ row, cell }) => (
+      <Flex alignItems="center" gap={2}>
+        <Icon
+          as={row.original.isStock ? FaGlobe : FaBuilding}
+          color={row.original.isStock ? "blue.500" : "gray.500"}
+        />
+        {cell.getValue()}
+      </Flex>
+    ),
+    meta: {
+      width: 1,
     },
   },
   {
@@ -249,16 +271,30 @@ const Action = ({ coshhForm, inUse }) => {
   const actions = {
     edit: {
       isEligible: () =>
+        coshhForm.canManage &&
         user.permissions.includes(
           PROJECT_TYPE_MANAGEMENT_PERMISSIONS.EditProjectTypes,
-        ) && coshhForm.stage === STAGES.Draft,
+        ) &&
+        coshhForm.stage === STAGES.Draft,
       icon: <FaLink />,
       label: "Edit",
       onClick: () => setSearchParams({ action: "edit", id: coshhForm.id }),
     },
+    // copy its sections and fields into a new template the user manages, e.g.
+    // a stock template into their institution, or a locked one to change it
+    import: {
+      isEligible: () =>
+        user.permissions.includes(
+          PROJECT_TYPE_MANAGEMENT_PERMISSIONS.CreateProjectTypes,
+        ),
+      icon: <FaCopy />,
+      label: "Import as new template",
+      onClick: () => setSearchParams({ action: "new", source: coshhForm.id }),
+    },
     delete: {
       isEligible: () =>
         !inUse &&
+        coshhForm.canManage &&
         user.permissions.includes(
           PROJECT_TYPE_MANAGEMENT_PERMISSIONS.DeleteProjectTypes,
         ) &&
@@ -271,7 +307,9 @@ const Action = ({ coshhForm, inUse }) => {
       isEligible: () =>
         user.permissions.includes(
           PROJECT_TYPE_MANAGEMENT_PERMISSIONS.EditProjectTypes,
-        ) && coshhForm.permissions.includes(STAGES_PERMISSIONS.CanPublish),
+        ) &&
+        coshhForm.canManage &&
+        coshhForm.permissions.includes(STAGES_PERMISSIONS.CanPublish),
 
       icon: <FaPaperPlane />,
       label: "Publish",
@@ -281,7 +319,9 @@ const Action = ({ coshhForm, inUse }) => {
       isEligible: () =>
         user.permissions.includes(
           PROJECT_TYPE_MANAGEMENT_PERMISSIONS.EditProjectTypes,
-        ) && coshhForm.permissions.includes(STAGES_PERMISSIONS.CanPutInDraft),
+        ) &&
+        coshhForm.canManage &&
+        coshhForm.permissions.includes(STAGES_PERMISSIONS.CanPutInDraft),
 
       icon: <FaDraftingCompass />,
       label: "Convert to Draft",
@@ -291,7 +331,9 @@ const Action = ({ coshhForm, inUse }) => {
       isEligible: () =>
         user.permissions.includes(
           PROJECT_TYPE_MANAGEMENT_PERMISSIONS.EditProjectTypes,
-        ) && coshhForm.permissions.includes(STAGES_PERMISSIONS.CanDeprecate),
+        ) &&
+        coshhForm.canManage &&
+        coshhForm.permissions.includes(STAGES_PERMISSIONS.CanDeprecate),
       icon: <FaTrash />,
       label: "Deprecate",
       onClick: onDeprecateOpen,

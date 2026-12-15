@@ -1,22 +1,26 @@
 import {
   Alert,
   AlertIcon,
+  FormControl,
+  FormHelperText,
+  FormLabel,
   HStack,
   Icon,
+  Select,
   Text,
   useToast,
   VStack,
 } from "@chakra-ui/react";
-import { useCoshhFormsList } from "api";
+import { errorMessage, useCoshhFormsList, useTemplateScopes } from "api";
 import {
   FormikInput,
   MultiSelectField,
   TextAreaField,
 } from "components/core/forms";
 import { Modal, useModalState } from "components/core/modal";
-import { GLOBAL_PARAMETERS, STAGES } from "constants";
+import { GLOBAL_PARAMETERS } from "constants";
 import { useBackendApi } from "contexts";
-import { Form, Formik } from "formik";
+import { Field, Form, Formik } from "formik";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { FaLayerGroup } from "react-icons/fa";
@@ -27,12 +31,15 @@ export const CreateOrEditProjectTypeModal = () => {
   const [searchParams] = useSearchParams();
   const id = searchParams.get("id");
   const isEditAction = searchParams.get("action") === "edit";
+  // "Import as new template" on a row opens this with that template as source
+  const sourceParam = searchParams.get("source");
 
   const navigate = useNavigate();
   const location = useLocation();
 
   const { coshhForms: action } = useBackendApi();
   const { data: coshhForms, mutate } = useCoshhFormsList();
+  const { data: scopes } = useTemplateScopes();
 
   const { t } = useTranslation();
   const toast = useToast();
@@ -68,8 +75,9 @@ export const CreateOrEditProjectTypeModal = () => {
       : {
           name: "",
           description: "",
-          source: [],
+          source: sourceParam ? [sourceParam] : [],
           templateType: "COSHH",
+          scope: scopeValue(scopes[0]),
         };
   };
 
@@ -82,6 +90,11 @@ export const CreateOrEditProjectTypeModal = () => {
         sourceId: values.source.length > 0 ? Number(values.source[0]) : null,
         templateType: values.templateType,
       };
+      if (!projectType) {
+        // the scope can't change once the template exists
+        model.institutionId =
+          values.scope === STOCK_SCOPE ? null : Number(values.scope);
+      }
       const response = !projectType
         ? await action.create({ values: model })
         : await action.edit({ values: model, id: projectType.id });
@@ -99,22 +112,17 @@ export const CreateOrEditProjectTypeModal = () => {
         await mutate();
       }
     } catch (e) {
-      switch (e?.response?.status) {
-        case 400: {
-          setFeedback({
-            status: "error",
-            message: t("feedback.error_400"),
-          });
-          break;
-        }
-        default: {
-          setFeedback({
-            status: "error",
-            message: t("feedback.error"),
-          });
-          break;
-        }
-      }
+      setIsLoading(false);
+      // the backend explains refusals, e.g. no permission in that scope
+      setFeedback({
+        status: "error",
+        message: await errorMessage(
+          e,
+          e?.response?.status === 400
+            ? t("feedback.error_400")
+            : t("feedback.error"),
+        ),
+      });
     }
   };
 
@@ -146,21 +154,42 @@ export const CreateOrEditProjectTypeModal = () => {
                 name="description"
                 title="Project type description"
               />
-              <Text fontSize="xs" color="gray.500" as="i">
-                Optionally import sections and fields from an existing project
-                type. Leave blank to create an empty project type.
-              </Text>
-              <MultiSelectField
-                name="source"
-                label="Import from"
-                options={coshhForms
-                  .filter((x) => x.stage === STAGES.Ready)
-                  .map((projectType) => ({
-                    label: projectType.name,
-                    value: String(projectType.id),
-                    description: projectType.description,
-                  }))}
-              />
+              {!projectType && (
+                <>
+                  <FormControl isRequired>
+                    <FormLabel htmlFor="template-scope">Belongs to</FormLabel>
+                    <Field as={Select} id="template-scope" name="scope">
+                      {scopes.map((scope) => (
+                        <option
+                          key={scopeValue(scope)}
+                          value={scopeValue(scope)}
+                        >
+                          {scope.name}
+                        </option>
+                      ))}
+                    </Field>
+                    <FormHelperText>
+                      Stock templates can be used by every institution.
+                    </FormHelperText>
+                  </FormControl>
+                  <Text fontSize="xs" color="gray.500" as="i">
+                    Optionally import sections and fields from an existing
+                    template, such as a stock template. Leave blank to create an
+                    empty template.
+                  </Text>
+                  <MultiSelectField
+                    name="source"
+                    label="Import from"
+                    options={coshhForms.map((template) => ({
+                      label: template.isStock
+                        ? `${template.name} (stock)`
+                        : `${template.name} (${template.institutionName})`,
+                      value: String(template.id),
+                      description: template.description,
+                    }))}
+                  />
+                </>
+              )}
             </VStack>
           </HStack>
         </VStack>
@@ -182,15 +211,32 @@ export const CreateOrEditProjectTypeModal = () => {
   );
 };
 
-const validationSchema = (projectTypes, current) => {
-  const existingNames = projectTypes
-    .filter((x) => !current || x.id !== current.id)
-    .map((projectType) => projectType.name);
+// the scope selector's value for stock templates, which have no institution
+const STOCK_SCOPE = "stock";
 
-  return object().shape({
+const scopeValue = (scope) =>
+  scope?.institutionId == null ? STOCK_SCOPE : String(scope.institutionId);
+
+// names must differ within a scope; a stock template and an institution's
+// copy of it may share one
+const validationSchema = (projectTypes, current) =>
+  object().shape({
     name: string()
-      .notOneOf(existingNames, "Project type name already exist")
-      .required("Project name required"),
+      .required("Project name required")
+      .test(
+        "unique-in-scope",
+        "Project type name already exist",
+        function (name) {
+          const scope = current
+            ? scopeValue({ institutionId: current.institutionId })
+            : this.parent.scope;
+          return !projectTypes.some(
+            (x) =>
+              (!current || x.id !== current.id) &&
+              x.name === name &&
+              scopeValue({ institutionId: x.institutionId }) === scope,
+          );
+        },
+      ),
     description: string().required("Project type description required"),
   });
-};
