@@ -3,7 +3,8 @@ Sections API (/api/sections): the sections and fields of a COSHH template, edite
 the template builder canvas.
 
 Access: the user must be allowed to manage the section's template
-(services.templates.can_manage). Writes only accept JSON bodies.
+(services.templates.can_manage). Once COSHH forms use a template its sections
+and fields are locked (409). Writes only accept JSON bodies.
 """
 
 from typing import Any, Dict
@@ -13,6 +14,7 @@ from flask import Response, jsonify
 from flask_login import current_user, login_required
 from sources import db, models, services
 from sources.services.sections import SectionInUseError
+from sources.services.templates import TemplateActionError
 
 from ..utils import json_body
 from . import sections_api_bp
@@ -37,6 +39,14 @@ def _get_manageable_template(template_id: Any) -> models.Template:
     if not services.templates.can_manage(template):
         abort(403)
     return template
+
+
+def _require_unlocked(template: models.Template) -> None:
+    """409 if COSHH forms use the template, so its structure can't change."""
+    try:
+        services.templates.require_unlocked(template)
+    except TemplateActionError as error:
+        abort(error.status_code, error.message)
 
 
 def _get_template_section(section_id: int) -> models.Section:
@@ -75,6 +85,7 @@ def save_new_section() -> Response:
     """Adds a section to a template."""
     data: Dict[str, Any] = json_body()
     template = _get_manageable_template(data.get("templateId"))
+    _require_unlocked(template)
 
     section = services.sections.create_section(
         name=data.get("name") or "New Section",
@@ -90,6 +101,7 @@ def update_section() -> Response:
     """Renames and reorders a template's sections, creating any new ones."""
     data: Dict[str, Any] = json_body()
     template = _get_manageable_template(data.get("templateId"))
+    _require_unlocked(template)
     sections_data = data.get("sections", [])
     if not isinstance(sections_data, list):
         abort(400, "Send the sections as a list.")
@@ -119,6 +131,7 @@ def get_section_fields(section_id: int) -> Response:
 def save_new_fields(section_id: int) -> Response:
     """Replaces a template section's fields with the submitted list."""
     section = _get_template_section(section_id)
+    _require_unlocked(section.template)
     fields = json_body(allow_list=True)
     if not isinstance(fields, list):
         abort(400, "Send the fields as a list.")
