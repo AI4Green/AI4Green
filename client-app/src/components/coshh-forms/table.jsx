@@ -6,7 +6,7 @@ import {
   coshhFormColumns,
   coshhInstanceColumns,
 } from "components/coshh-forms/columns";
-import { CreateOrEditProjectTypeModal } from "components/coshh-forms/modal-form";
+import { CreateOrEditTemplateModal } from "components/coshh-forms/modal-form";
 import { PROJECT_TYPE_MANAGEMENT_PERMISSIONS } from "constants";
 import { useUser } from "contexts";
 import { NewButton } from "layouts/default";
@@ -78,7 +78,7 @@ const New = () => {
   return (
     <>
       <NewButton onClick={() => setSearchParams({ action: "new" })} />
-      {action === "new" && <CreateOrEditProjectTypeModal />}
+      {action === "new" && <CreateOrEditTemplateModal />}
     </>
   );
 };

@@ -3,7 +3,7 @@ import { useCoshhFormsList, useCoshhInstanceList } from "api";
 import { ActionButton } from "components/core/action-button";
 import { DataTableColumnHeader } from "components/core/data-table";
 import { DeleteModal } from "components/coshh-forms/modal-delete";
-import { CreateOrEditProjectTypeModal } from "components/coshh-forms/modal-form";
+import { CreateOrEditTemplateModal } from "components/coshh-forms/modal-form";
 import { MoveStageModal } from "components/stage/move-stage";
 import {
   PROJECT_TYPE_MANAGEMENT_PERMISSIONS,
@@ -342,7 +342,7 @@ const Action = ({ coshhForm, inUse }) => {
   return (
     <>
       <ActionButton actions={actions} size="xs" />
-      {action === "edit" && id && <CreateOrEditProjectTypeModal />}
+      {action === "edit" && id && <CreateOrEditTemplateModal />}
       {action === "delete" && id && <DeleteModal />}
 
       {isPublishOpen && (
@@ -405,7 +405,7 @@ const InstanceAction = ({ coshhForm, inUse }) => {
   return (
     <>
       <ActionButton actions={actions} size="xs" />
-      {action === "edit" && id && <CreateOrEditProjectTypeModal />}
+      {action === "edit" && id && <CreateOrEditTemplateModal />}
       {action === "delete" && id && <DeleteModal />}
 
       {/* Add approval requests here */}

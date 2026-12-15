@@ -37,7 +37,7 @@ def test_hs_admin_creates_template(log_in_as: Callable[[str, str], Page]) -> Non
     management.goto()
     management.create_template(template_name, description="For solvent handling")
 
-    expect(management.toast("Project Type created")).to_be_visible()
+    expect(management.toast("Template created")).to_be_visible()
     row = management.template_row(template_name)
     expect(row).to_contain_text("For solvent handling")
     expect(row).to_contain_text("Draft")
@@ -62,7 +62,7 @@ def test_hs_admin_imports_a_stock_template(
         COSHH_STOCK_TEMPLATE, copy_name, description="Our version"
     )
 
-    expect(management.toast("Project Type created")).to_be_visible()
+    expect(management.toast("Template created")).to_be_visible()
     row = management.template_row(copy_name)
     expect(row).to_contain_text("Default Institution")
     row.get_by_role("cell", name=copy_name, exact=True).click()
@@ -77,9 +77,7 @@ def test_template_needs_a_description(log_in_as: Callable[[str, str], Page]) -> 
     management.goto()
     management.create_template("E2E Undescribed Template", description="")
 
-    expect(management.create_dialog).to_contain_text(
-        "Project type description required"
-    )
+    expect(management.create_dialog).to_contain_text("Template description required")
 
 
 def test_standard_user_cannot_create_templates(logged_in_page: Page) -> None:

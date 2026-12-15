@@ -27,7 +27,7 @@ import { FaLayerGroup } from "react-icons/fa";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { object, string } from "yup";
 
-export const CreateOrEditProjectTypeModal = () => {
+export const CreateOrEditTemplateModal = () => {
   const [searchParams] = useSearchParams();
   const id = searchParams.get("id");
   const isEditAction = searchParams.get("action") === "edit";
@@ -56,7 +56,7 @@ export const CreateOrEditProjectTypeModal = () => {
     handleReset,
   } = useModalState(location, navigate, formRef);
 
-  const projectType = isEditAction
+  const template = isEditAction
     ? coshhForms?.find((coshhForm) => coshhForm.id === Number(id))
     : null;
 
@@ -65,10 +65,10 @@ export const CreateOrEditProjectTypeModal = () => {
   }, [id, isEditAction, setIsModalOpen]);
 
   const initialValues = () => {
-    return projectType
+    return template
       ? {
-          name: projectType.name,
-          description: projectType.description,
+          name: template.name,
+          description: template.description,
           templateType: "COSHH",
           source: [],
         }
@@ -90,19 +90,19 @@ export const CreateOrEditProjectTypeModal = () => {
         sourceId: values.source.length > 0 ? Number(values.source[0]) : null,
         templateType: values.templateType,
       };
-      if (!projectType) {
+      if (!template) {
         // the scope can't change once the template exists
         model.institutionId =
           values.scope === STOCK_SCOPE ? null : Number(values.scope);
       }
-      const response = !projectType
+      const response = !template
         ? await action.create({ values: model })
-        : await action.edit({ values: model, id: projectType.id });
+        : await action.edit({ values: model, id: template.id });
       setIsLoading(false);
 
       if (response && (response.status === 204 || response.status === 200)) {
         toast({
-          title: `Project Type ${!projectType ? "created" : "updated"}`,
+          title: `Template ${!template ? "created" : "updated"}`,
           status: "success",
           duration: GLOBAL_PARAMETERS.ToastDuration,
           isClosable: true,
@@ -132,7 +132,7 @@ export const CreateOrEditProjectTypeModal = () => {
       innerRef={formRef}
       initialValues={initialValues()}
       onSubmit={handleSubmit}
-      validationSchema={validationSchema(coshhForms, projectType)}
+      validationSchema={validationSchema(coshhForms, template)}
     >
       <Form noValidate>
         <VStack align="stretch" spacing={4}>
@@ -145,16 +145,13 @@ export const CreateOrEditProjectTypeModal = () => {
           <HStack spacing={5} align="start">
             <Icon
               as={FaLayerGroup}
-              color={projectType ? "blue.500" : "green.500"}
+              color={template ? "blue.500" : "green.500"}
               fontSize="5xl"
             />
             <VStack w="full" align="start">
-              <FormikInput name="name" label="Project type name" isRequired />
-              <TextAreaField
-                name="description"
-                title="Project type description"
-              />
-              {!projectType && (
+              <FormikInput name="name" label="Template name" isRequired />
+              <TextAreaField name="description" title="Template description" />
+              {!template && (
                 <>
                   <FormControl isRequired>
                     <FormLabel htmlFor="template-scope">Belongs to</FormLabel>
@@ -180,12 +177,12 @@ export const CreateOrEditProjectTypeModal = () => {
                   <MultiSelectField
                     name="source"
                     label="Import from"
-                    options={coshhForms.map((template) => ({
-                      label: template.isStock
-                        ? `${template.name} (stock)`
-                        : `${template.name} (${template.institutionName})`,
-                      value: String(template.id),
-                      description: template.description,
+                    options={coshhForms.map((source) => ({
+                      label: source.isStock
+                        ? `${source.name} (stock)`
+                        : `${source.name} (${source.institutionName})`,
+                      value: String(source.id),
+                      description: source.description,
                     }))}
                   />
                 </>
@@ -200,7 +197,7 @@ export const CreateOrEditProjectTypeModal = () => {
   return (
     <Modal
       body={modalBody}
-      title={`${!isEditAction ? "Create" : "Edit"} Project Type`}
+      title={`${!isEditAction ? "Create" : "Edit"} Template`}
       actionBtnCaption={!isEditAction ? "Create" : "Update"}
       onAction={() => formRef.current.handleSubmit()}
       actionBtnColorScheme={!isEditAction ? "green" : "blue"}
@@ -219,18 +216,18 @@ const scopeValue = (scope) =>
 
 // names must differ within a scope; a stock template and an institution's
 // copy of it may share one
-const validationSchema = (projectTypes, current) =>
+const validationSchema = (templates, current) =>
   object().shape({
     name: string()
-      .required("Project name required")
+      .required("Template name required")
       .test(
         "unique-in-scope",
-        "Project type name already exist",
+        "A template with this name already exists here",
         function (name) {
           const scope = current
             ? scopeValue({ institutionId: current.institutionId })
             : this.parent.scope;
-          return !projectTypes.some(
+          return !templates.some(
             (x) =>
               (!current || x.id !== current.id) &&
               x.name === name &&
@@ -238,5 +235,5 @@ const validationSchema = (projectTypes, current) =>
           );
         },
       ),
-    description: string().required("Project type description required"),
+    description: string().required("Template description required"),
   });
