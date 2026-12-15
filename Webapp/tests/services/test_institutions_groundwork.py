@@ -264,7 +264,8 @@ def test_api_role_decorators_return_401_when_anonymous(app: Flask, decorator):
         ("groundwork_standard", STANDARD, None, api_site_admin_required, 403),
         ("groundwork_standard", STANDARD, None, api_hs_admin_required, 403),
         ("groundwork_admin", SITE_ADMIN, None, api_site_admin_required, 200),
-        ("groundwork_admin", SITE_ADMIN, None, api_hs_admin_required, 403),
+        # Site Admins manage stock COSHH templates (AB#258389)
+        ("groundwork_admin", SITE_ADMIN, None, api_hs_admin_required, 200),
         ("groundwork_hs_admin", STANDARD, HS_ADMIN, api_hs_admin_required, 200),
         ("groundwork_hs_admin", STANDARD, HS_ADMIN, api_site_admin_required, 403),
         ("groundwork_inst_admin", STANDARD, INST_ADMIN, api_hs_admin_required, 200),
