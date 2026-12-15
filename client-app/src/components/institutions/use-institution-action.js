@@ -29,7 +29,10 @@ export const useInstitutionAction = (institutionId) => {
           isClosable: true,
           position: "top",
         });
-        const refreshes = [mutate(institutionFetchKeys.institutionsList)];
+        const refreshes = [
+          mutate(institutionFetchKeys.institutionsList),
+          mutate(institutionFetchKeys.allInstitutions),
+        ];
         if (institutionId) {
           refreshes.push(
             mutate(institutionFetchKeys.institution(institutionId)),

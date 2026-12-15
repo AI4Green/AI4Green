@@ -28,20 +28,6 @@ def from_id(id: int) -> models.WorkGroup:
     return db.session.query(models.WorkGroup).filter(models.WorkGroup.id == id).first()
 
 
-def get_new_workgroup_requests() -> List[models.WorkGroupRequest]:
-    """
-    Gets a list of all workgroup requests in the database
-
-    Returns:
-         List of all workgroup requests
-    """
-    return (
-        db.session.query(models.WorkGroupRequest)
-        .filter(models.WorkGroupRequest.status == "active")
-        .all()
-    )
-
-
 def get_workgroup_pi(workgroup_name: str) -> List[models.User]:
     """
     Gets a list of all Principal Investigator users for the specified workgroup

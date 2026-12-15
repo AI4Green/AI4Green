@@ -1,8 +1,8 @@
-import { Heading, HStack, Text, VStack } from "@chakra-ui/react";
+import { Button, Heading, HStack, Text, VStack } from "@chakra-ui/react";
 import { Breadcrumbs } from "components/core/breadcrumbs";
 import { Badge } from "components/core/Badge";
 import { InstitutionsTable } from "components/institutions/institutions-table";
-import { MEMBERSHIP_STATUS } from "constants";
+import { MEMBERSHIP_STATUS, SITE_ROLES } from "constants";
 import { useUser } from "contexts";
 import { DefaultContentLayout } from "layouts/default";
 import { Link as RouterLink } from "react-router-dom";
@@ -53,18 +53,28 @@ const MyInstitutions = () => {
  * Join or request an institution: the user's own institutions, and a
  * searchable list of the others to ask to join.
  */
-export const InstitutionsList = () => (
-  <DefaultContentLayout>
-    <Breadcrumbs
-      items={[{ label: "Home", href: "/" }, { label: "Institutions" }]}
-    />
-    <Heading size="md">Institutions</Heading>
-    <Text fontSize="sm" color="gray.600">
-      Everyone belongs to the Default Institution. Join your own institution to
-      share COSHH templates and workgroups with colleagues, or request a new one
-      if it isn&apos;t listed.
-    </Text>
-    <MyInstitutions />
-    <InstitutionsTable />
-  </DefaultContentLayout>
-);
+export const InstitutionsList = () => {
+  const { user } = useUser();
+  return (
+    <DefaultContentLayout>
+      <Breadcrumbs
+        items={[{ label: "Home", href: "/" }, { label: "Institutions" }]}
+      />
+      <HStack justify="space-between">
+        <Heading size="md">Institutions</Heading>
+        {user?.siteRole === SITE_ROLES.SiteAdmin && (
+          <Button as={RouterLink} to="manage" size="sm" colorScheme="blue">
+            Manage institutions
+          </Button>
+        )}
+      </HStack>
+      <Text fontSize="sm" color="gray.600">
+        Everyone belongs to the Default Institution. Join your own institution
+        to share COSHH templates and workgroups with colleagues, or request a
+        new one if it isn&apos;t listed.
+      </Text>
+      <MyInstitutions />
+      <InstitutionsTable />
+    </DefaultContentLayout>
+  );
+};

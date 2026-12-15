@@ -38,7 +38,14 @@ def admin_dashboard(
     compound_data_error_reports = services.compound.get_compound_data_error_reports()
     reaction_count = services.reaction.count()
     compound_count = services.compound.count()
-    new_workgroup_requests = services.workgroup.get_new_workgroup_requests()
+    # other institutions' Admins decide their own workgroup requests
+    default_institution = services.institutions.get_default_institution()
+    new_workgroup_requests = services.workgroup_requests.pending_requests(
+        default_institution
+    )
+    pending_institutions = services.institutions.search(
+        "", models.InstitutionStatus.PENDING
+    )
     all_users = services.user.list_all()
     all_workgroups = services.workgroup.list_all()
     all_workbooks = services.workbook.list_all()
@@ -57,6 +64,7 @@ def admin_dashboard(
         number_reactions_in_db=reaction_count,
         number_surfers_in_db=len(all_solvent_surfers),
         new_workgroup_requests=new_workgroup_requests,
+        pending_institutions=pending_institutions,
         notification_number=notification_number,
         users=all_users,
         wgs=all_workgroups,
