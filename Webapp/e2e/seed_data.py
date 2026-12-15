@@ -19,6 +19,10 @@ HS_ADMIN_USERNAME = "e2e_hs_admin"
 COSHH_TEMPLATE = "E2E COSHH Template"
 COSHH_SECTION = "E2E Hazard Assessment"
 COSHH_TEXT_FIELD = "Control measures"
+# a stock template (no institution), which anyone can use and H&S Admins can
+# import into their institution
+COSHH_STOCK_TEMPLATE = "E2E Stock COSHH Template"
+COSHH_STOCK_SECTION = "E2E Stock Hazards"
 
 # added by e2e/populate_database.py for the inventory tests, in ROLES_WORKGROUP
 INVENTORY_WORKGROUP = ROLES_WORKGROUP

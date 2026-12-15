@@ -10,6 +10,8 @@ from datetime import datetime
 
 from e2e.seed_data import (
     COSHH_SECTION,
+    COSHH_STOCK_SECTION,
+    COSHH_STOCK_TEMPLATE,
     COSHH_TEMPLATE,
     COSHH_TEXT_FIELD,
     HS_ADMIN_USERNAME,
@@ -84,8 +86,8 @@ def _workgroup(name: str) -> models.WorkGroup:
 def add_coshh_data() -> None:
     """
     Add what the COSHH tests need: the input types, an H&S admin (of the Default
-    Institution) who can design templates, and a template with one section
-    holding one optional text field.
+    Institution) who can design templates, a Default Institution template and a
+    stock template, each with one section holding one optional text field.
     """
     for input_type_id, title in enumerate(COSHH_INPUT_TYPES, start=1):
         db.session.add(models.InputType(id=input_type_id, title=title))
@@ -116,6 +118,26 @@ def add_coshh_data() -> None:
             sort_order=1,
             mandatory=False,
             section=section,
+            input_type_id=COSHH_INPUT_TYPES.index("text") + 1,
+        )
+    )
+
+    stock = models.COSHHTemplate(
+        name=COSHH_STOCK_TEMPLATE,
+        description="Stock template seeded for the end-to-end tests",
+        time_of_creation=datetime.now(),
+        creator_id=hs_admin.id,
+        institution_id=None,
+    )
+    stock_section = models.Section(
+        name=COSHH_STOCK_SECTION, sort_order=1, template=stock
+    )
+    db.session.add(
+        models.Field(
+            name=COSHH_TEXT_FIELD,
+            sort_order=1,
+            mandatory=False,
+            section=stock_section,
             input_type_id=COSHH_INPUT_TYPES.index("text") + 1,
         )
     )
