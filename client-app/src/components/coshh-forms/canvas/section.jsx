@@ -8,6 +8,7 @@ import {
   useToast,
   VStack,
 } from "@chakra-ui/react";
+import { errorMessage } from "api";
 import { useSectionsListByCoshhForm } from "api/section";
 import { Badge } from "components/core/Badge";
 import { InlineDraggableListField } from "components/core/forms";
@@ -50,7 +51,11 @@ export const Section = ({ isCollapsed = false, coshhForm }) => {
 
   const formRef = useRef();
 
-  const canEdit = coshhForm.stage === STAGES.Draft;
+  // a draft the user manages, and no COSHH form uses yet
+  const canEdit =
+    coshhForm.stage === STAGES.Draft &&
+    coshhForm.canManage &&
+    !coshhForm.isLocked;
   const isEditing =
     canEdit &&
     searchParams.get("action") === "edit" &&
@@ -106,9 +111,10 @@ export const Section = ({ isCollapsed = false, coshhForm }) => {
           break;
         }
         default: {
+          // e.g. 403, or 409 when COSHH forms use the template
           setFeedback({
             status: "error",
-            message: t("feedback.error"),
+            message: await errorMessage(e, t("feedback.error")),
           });
           break;
         }

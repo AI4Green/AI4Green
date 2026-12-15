@@ -8,7 +8,7 @@ import {
   IconButton,
 } from "@chakra-ui/react";
 import { FaPlus } from "react-icons/fa";
-import { useSectionsListByCoshhForm } from "api";
+import { errorMessage, useCoshhForm, useSectionsListByCoshhForm } from "api";
 import { Badge } from "components/core/Badge";
 import { useBackendApi } from "contexts";
 import { SECTION_TYPES, TITLE_ICON_COMPONENTS } from "constants";
@@ -22,7 +22,10 @@ export const Area = () => {
   const toast = useToast();
 
   const { data: sections, mutate } = useSectionsListByCoshhForm(coshhFormId);
+  const { data: coshhForm } = useCoshhForm(coshhFormId);
   const { sections: api } = useBackendApi();
+  // sections can be added to a template the user manages and no form uses
+  const canAddSection = coshhForm.canManage && !coshhForm.isLocked;
 
   const handleAddSection = async () => {
     try {
@@ -42,7 +45,7 @@ export const Area = () => {
       }
     } catch (error) {
       toast({
-        title: "Error creating section",
+        title: await errorMessage(error, "Error creating section"),
         status: "error",
         duration: 3000,
         isClosable: true,
@@ -94,19 +97,21 @@ export const Area = () => {
           </Text>
         )}
 
-        <Button
-          leftIcon={<FaPlus />}
-          aria-label="Add Section"
-          size="xs"
-          colorScheme="blue"
-          variant="ghost"
-          borderRadius="full"
-          onClick={handleAddSection}
-          _hover={{ bg: "blue.50", transform: "scale(1.1)" }}
-        >
-          {" "}
-          Add Section{" "}
-        </Button>
+        {canAddSection && (
+          <Button
+            leftIcon={<FaPlus />}
+            aria-label="Add Section"
+            size="xs"
+            colorScheme="blue"
+            variant="ghost"
+            borderRadius="full"
+            onClick={handleAddSection}
+            _hover={{ bg: "blue.50", transform: "scale(1.1)" }}
+          >
+            {" "}
+            Add Section{" "}
+          </Button>
+        )}
       </HStack>
     </HStack>
   );

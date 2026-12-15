@@ -1,6 +1,6 @@
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { Box, Divider, HStack, Text, useToast, VStack } from "@chakra-ui/react";
-import { useSectionFields } from "api";
+import { errorMessage, useSectionFields } from "api";
 import { Badge } from "components/core/Badge";
 import {
   INPUT_TYPES_MAP,
@@ -23,7 +23,11 @@ export const Field = ({ section, coshhForm }) => {
   const navigate = useNavigate();
   const { fields: api } = useBackendApi();
 
-  const canEdit = coshhForm.stage === STAGES.Draft;
+  // a draft the user manages, and no COSHH form uses yet
+  const canEdit =
+    coshhForm.stage === STAGES.Draft &&
+    coshhForm.canManage &&
+    !coshhForm.isLocked;
   const isEditing =
     canEdit &&
     searchParams.get("action") === "edit" &&
@@ -75,7 +79,7 @@ export const Field = ({ section, coshhForm }) => {
       toast({
         ...TOAST_DEFAULTS,
         status: "error",
-        message: error.message,
+        title: await errorMessage(error, "The fields couldn't be saved."),
       });
     } finally {
       setIsLoading(false);
