@@ -39,7 +39,24 @@ class Institution(Model):
         db.Boolean, nullable=False, default=False, server_default=sa.false()
     )
 
+    # the COSHH template its forms start from: a stock template or its own.
+    # use_alter: Template.institution_id points back here, so the tables
+    # depend on each other.
+    default_coshh_template_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "Template.id",
+            ondelete="SET NULL",
+            use_alter=True,
+            name="fk_Institution_default_coshh_template_id_Template",
+        ),
+        nullable=True,
+    )
+
     creator = db.relationship("Person", foreign_keys=[created_by])
+    default_coshh_template = db.relationship(
+        "Template", foreign_keys=[default_coshh_template_id], post_update=True
+    )
     memberships = db.relationship(
         "InstitutionMembership",
         back_populates="institution",
