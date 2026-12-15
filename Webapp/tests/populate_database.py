@@ -43,6 +43,10 @@ def insert_test_data():
     # make a person and a user
     CDE.seed_role_types()
 
+    # The app's default institution comes first: signing up joins it, as every
+    # real user has (migrations backfilled the ones from before it existed)
+    institution1 = CDE.seed_default_institution()
+
     # add verified user
     # create and add person
     p1 = add_test_user(
@@ -70,9 +74,7 @@ def insert_test_data():
         verified=True,
     )
 
-    # Make the app's default institution, a workgroup and a workbook
-    institution1 = CDE.seed_default_institution()
-
+    # Make a workgroup and a workbook in the default institution
     workgroup = models.WorkGroup.create(
         name="Test-Workgroup", institution=institution1.id, principal_investigator=[p1]
     )

@@ -1,6 +1,7 @@
 """
-Journeys: H&S admins design COSHH templates, and users fill in COSHH forms
-made from them, standalone or for a reaction.
+Journeys: H&S admins design COSHH templates and import stock templates into
+their institution, and users fill in COSHH forms made from them, standalone or
+for a reaction.
 
 The template, its section and its text field are seeded by
 e2e/populate_database.py, because building one in the form designer is a
@@ -15,6 +16,8 @@ from e2e.pages.reaction_constructor_page import ReactionConstructorPage
 from e2e.pages.reaction_list_page import ReactionListPage
 from e2e.seed_data import (
     COSHH_SECTION,
+    COSHH_STOCK_SECTION,
+    COSHH_STOCK_TEMPLATE,
     COSHH_TEMPLATE,
     COSHH_TEXT_FIELD,
     HS_ADMIN_USERNAME,
@@ -34,10 +37,36 @@ def test_hs_admin_creates_template(log_in_as: Callable[[str, str], Page]) -> Non
     management.goto()
     management.create_template(template_name, description="For solvent handling")
 
-    expect(management.toast("Project Type created")).to_be_visible()
+    expect(management.toast("Template created")).to_be_visible()
     row = management.template_row(template_name)
     expect(row).to_contain_text("For solvent handling")
     expect(row).to_contain_text("Draft")
+    # it belongs to the H&S admin's institution
+    expect(row).to_contain_text("Default Institution")
+
+
+def test_hs_admin_imports_a_stock_template(
+    log_in_as: Callable[[str, str], Page],
+) -> None:
+    """
+    An H&S admin copies a stock template into their institution, keeping its
+    sections, so they can change it without affecting other institutions.
+    """
+    copy_name = "E2E Imported Template"
+    page = log_in_as(HS_ADMIN_USERNAME, ROLE_USER_PASSWORD)
+
+    management = CoshhFormManagementPage(page)
+    management.goto()
+    expect(management.template_row(COSHH_STOCK_TEMPLATE)).to_contain_text("Stock")
+    management.import_template(
+        COSHH_STOCK_TEMPLATE, copy_name, description="Our version"
+    )
+
+    expect(management.toast("Template created")).to_be_visible()
+    row = management.template_row(copy_name)
+    expect(row).to_contain_text("Default Institution")
+    row.get_by_role("cell", name=copy_name, exact=True).click()
+    expect(page.get_by_text(COSHH_STOCK_SECTION, exact=True)).to_be_visible()
 
 
 def test_template_needs_a_description(log_in_as: Callable[[str, str], Page]) -> None:
@@ -48,9 +77,7 @@ def test_template_needs_a_description(log_in_as: Callable[[str, str], Page]) -> 
     management.goto()
     management.create_template("E2E Undescribed Template", description="")
 
-    expect(management.create_dialog).to_contain_text(
-        "Project type description required"
-    )
+    expect(management.create_dialog).to_contain_text("Template description required")
 
 
 def test_standard_user_cannot_create_templates(logged_in_page: Page) -> None:

@@ -181,7 +181,7 @@ def test_non_members_cannot_create_coshh_forms_for_reactions(
 ):
     data = _workspace(app, member=False)
     response = data["client"].post(
-        TEMPLATE_URL, json=_reaction_form(data, _template(app))
+        TEMPLATE_URL, json=_reaction_form(data, _template(app, institution_id=None))
     )
     assert response.status_code == 403
     assert "Only its members can create" in response.json["message"]
@@ -195,7 +195,9 @@ def test_members_create_workbooks_reactions_and_coshh_forms(
     _create_workbook(data["client"], data["workgroup"], name)
     response = _new_reaction(data["client"], data, "Allowed reaction")
     assert response.json["feedback"] == "New reaction made"
-    form = data["client"].post(TEMPLATE_URL, json=_reaction_form(data, _template(app)))
+    form = data["client"].post(
+        TEMPLATE_URL, json=_reaction_form(data, _template(app, institution_id=None))
+    )
     assert form.status_code == 200, form.json
     with app.app_context():
         assert _workbook_exists(name)
@@ -249,7 +251,8 @@ def test_standalone_forms_from_stock_templates_default_to_the_default_institutio
 
 def test_standalone_forms_may_name_an_institution_their_owner_belongs_to(app: Flask):
     institution = _institution(app)
-    template_id = _template(app)
+    # a stock template, which a form in any institution may use
+    template_id = _template(app, institution_id=None)
 
     response = _standalone(
         institution["member"], template_id, institutionId=institution["id"]

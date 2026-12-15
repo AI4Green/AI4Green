@@ -53,7 +53,10 @@ class Template(Model):
     institution_id = db.Column(
         db.Integer, db.ForeignKey("Institution.id", ondelete="RESTRICT")
     )
-    institution = db.relationship("Institution", backref="template")
+    # NULL for a stock template, which anyone may use and Site Admins manage
+    institution = db.relationship(
+        "Institution", backref="template", foreign_keys=[institution_id]
+    )
 
     status = db.Column(
         db.Enum(TemplateStatus), nullable=False, default=TemplateStatus.DRAFT

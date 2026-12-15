@@ -100,8 +100,8 @@ class CoshhFormManagementPage(BasePage):
 
     @property
     def create_dialog(self) -> Locator:
-        """The "Create Project Type" modal for a new template, while open."""
-        return self.page.get_by_role("dialog", name="Create Project Type")
+        """The "Create Template" modal for a new template, while open."""
+        return self.page.get_by_role("dialog", name="Create Template")
 
     def create_template(self, name: str, description: str) -> None:
         """
@@ -113,10 +113,29 @@ class CoshhFormManagementPage(BasePage):
         """
         self.new_button.click()
         dialog = self.create_dialog
-        dialog.get_by_label("Project type name").fill(name)
-        dialog.get_by_label("Project type description").fill(description)
+        dialog.get_by_label("Template name").fill(name)
+        dialog.get_by_label("Template description").fill(description)
         # TextAreaField only passes its value to the form after a debounce, with
         # nothing on screen to wait for, so give it time before submitting
+        self.page.wait_for_timeout(TEXTAREA_DEBOUNCE_WAIT_MS)
+        dialog.get_by_role("button", name="Create").click()
+
+    def import_template(self, source: str, name: str, description: str) -> None:
+        """
+        Copy a template into a new one with its row's "Import as new template"
+        action, which opens the create modal with it as the source. The new
+        template belongs to the first scope offered.
+
+        Args:
+            source: The name of the template to copy.
+            name: The new template's name.
+            description: Its description.
+        """
+        self.template_row(source).get_by_role("button", name="Actions").click()
+        self.page.get_by_role("menuitem", name="Import as new template").click()
+        dialog = self.create_dialog
+        dialog.get_by_label("Template name").fill(name)
+        dialog.get_by_label("Template description").fill(description)
         self.page.wait_for_timeout(TEXTAREA_DEBOUNCE_WAIT_MS)
         dialog.get_by_role("button", name="Create").click()
 

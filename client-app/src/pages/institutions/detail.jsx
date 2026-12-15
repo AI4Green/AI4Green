@@ -17,6 +17,7 @@ import {
   MembersTable,
   PendingRequests,
 } from "components/institutions/members";
+import { DefaultCoshhTemplate } from "components/institutions/default-coshh-template";
 import { useInstitutionAction } from "components/institutions/use-institution-action";
 import {
   WorkgroupRequests,
@@ -215,6 +216,13 @@ export const InstitutionPage = () => {
           <>
             <Divider />
             <WorkgroupRequests institution={institution} />
+          </>
+        )}
+      {institution.myMembership?.status === MEMBERSHIP_STATUS.Active &&
+        institution.status !== INSTITUTION_STATUS.Pending && (
+          <>
+            <Divider />
+            <DefaultCoshhTemplate institution={institution} />
           </>
         )}
       {institution.workgroups && (

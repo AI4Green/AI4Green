@@ -82,6 +82,14 @@ export const getInstitutionsApi = ({ api }) => ({
   removeMembership: (institutionId, membershipId) =>
     api.delete(membershipPath(institutionId, membershipId)).json(),
 
+  /** Sets the COSHH template the institution's forms start from, or null. */
+  setDefaultCoshhTemplate: (institutionId, templateId) =>
+    api
+      .put(`${institutionPath(institutionId)}/default-coshh-template`, {
+        json: { templateId },
+      })
+      .json(),
+
   /** Approves a request for a new workgroup, so it can be used. */
   approveWorkgroupRequest: (institutionId, requestId) =>
     api

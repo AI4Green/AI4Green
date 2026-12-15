@@ -15,7 +15,7 @@ import {
 import { SectionForm } from "components/section-form";
 import { Formik, Form } from "formik";
 import { useBackendApi } from "contexts";
-import { errorMessage, useCoshhFormsList, useProject } from "api";
+import { errorMessage, useCoshhFormsFor, useProject } from "api";
 import { FormikInput, MultiSelectField } from "components/core/forms";
 import { CoshhExportActions } from "./export";
 
@@ -27,14 +27,20 @@ const useCoshhCreateForm = ({
   origin,
 }) => {
   const { projects: api } = useBackendApi();
-  const { data: templates = [] } = useCoshhFormsList();
+  // on a reaction, only the templates its institution may use, default marked
+  const { data: templates = [] } = useCoshhFormsFor({
+    workgroupName: origin === "reactionConstructor" ? workgroupName : undefined,
+  });
   const toast = useToast();
   const formRef = useRef();
 
   const [isLoading, setIsLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
-  const initialValues = { templateId: [] };
+  const defaultTemplate = templates.find((template) => template.isDefault);
+  const initialValues = {
+    templateId: defaultTemplate ? [String(defaultTemplate.id)] : [],
+  };
 
   const handleSubmit = async (values) => {
     try {
@@ -108,7 +114,11 @@ const CoshhCreateFormContent = ({
             name="templateId"
             label="COSHH Template"
             options={templates.map((template) => ({
-              label: template.name,
+              label: template.isStock
+                ? `${template.name} (stock)`
+                : template.isDefault
+                  ? `${template.name} (default)`
+                  : template.name,
               value: String(template.id),
               description: template.description,
             }))}

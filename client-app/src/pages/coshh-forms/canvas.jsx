@@ -1,4 +1,4 @@
-import { HStack, Text, Tooltip } from "@chakra-ui/react";
+import { Alert, AlertIcon, HStack, Text, Tooltip } from "@chakra-ui/react";
 import { useCoshhForm } from "api/coshh-forms";
 import { Badge } from "components/core/Badge";
 import { Breadcrumbs } from "components/core/breadcrumbs";
@@ -42,7 +42,26 @@ export const CoshhFormCanvas = () => {
           leftIcon={TITLE_ICON_COMPONENTS.ProjectType}
           fontSize="xxs"
         />
+        <Badge
+          label={coshhForm.isStock ? "Stock" : coshhForm.institutionName}
+          colorScheme={coshhForm.isStock ? "blue" : "gray"}
+          fontSize="xxs"
+        />
       </HStack>
+      {coshhForm.isLocked && (
+        <Alert status="info">
+          <AlertIcon />
+          COSHH forms use this template, so its sections and fields can&apos;t
+          change. To make a new version, use &quot;Import as new template&quot;
+          on COSHH Form Management.
+        </Alert>
+      )}
+      {!coshhForm.canManage && !coshhForm.isLocked && (
+        <Alert status="info">
+          <AlertIcon />
+          You can view this template but not change it.
+        </Alert>
+      )}
       <Area />
       <HStack align="start" spacing={6} w="full">
         <Section coshhForm={coshhForm} />
