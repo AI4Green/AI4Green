@@ -4,9 +4,7 @@ asks to join and the new institution's Admin lets them in. The colleague then
 requests a workgroup there, which the Admin approves before the colleague can
 make a workbook and a reaction in it.
 
-There is no Site Admin screen for institution requests yet (it comes with the
-admin dashboard), so the Site Admin approves through the API from their logged
-in browser session.
+A Site Admin approves the institution on Manage institutions.
 """
 
 import re
@@ -14,7 +12,7 @@ from typing import Callable
 
 from e2e.pages.create_workbook_page import CreateWorkbookPage
 from e2e.pages.create_workgroup_page import CreateWorkgroupPage
-from e2e.pages.institutions_pages import InstitutionsPage
+from e2e.pages.institutions_pages import InstitutionsPage, ManageInstitutionsPage
 from e2e.pages.reaction_constructor_page import ReactionConstructorPage
 from e2e.pages.reaction_list_page import ReactionListPage
 from e2e.seed_data import (
@@ -34,15 +32,15 @@ REACTION = "E2E Testing Reaction"
 
 
 def _approve_as_site_admin(log_in_as: Callable[[str, str], Page], name: str) -> None:
-    """A Site Admin approves the Pending institution with this name."""
+    """A Site Admin approves the Pending institution on Manage institutions."""
     page = log_in_as(SITE_ADMIN_USERNAME, ROLE_USER_PASSWORD)
-    pending = page.request.get("/api/institutions/?status=PENDING")
-    assert pending.ok, pending.text()
-    (institution,) = [i for i in pending.json() if i["name"] == name]
-    response = page.request.post(
-        f"/api/institutions/{institution['id']}/approve", data={}
-    )
-    assert response.ok, response.text()
+    manage = ManageInstitutionsPage(page)
+    manage.goto()
+    expect(manage.row(name)).to_contain_text("Awaiting approval")
+    manage.act(name, "Approve")
+    expect(manage.toast(f"{name} has been approved")).to_be_visible()
+    expect(manage.row(name)).to_contain_text("Active")
+    expect(manage.row(name)).to_contain_text(INSTITUTION_REQUESTER_FULLNAME)
 
 
 def test_request_approve_and_join_an_institution(

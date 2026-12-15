@@ -2,7 +2,7 @@
 Page objects for institutions in the React app: the Institutions page, where
 users search for institutions, ask to join one or request a new one, and an
 institution's own page, where its Admins manage members and approve
-workgroups.
+workgroups, and the page where Site Admins manage every institution.
 """
 
 from e2e.pages.base_page import BasePage
@@ -141,3 +141,36 @@ class InstitutionPage(BasePage):
     def request_workgroup(self) -> None:
         """Follow the link to request a workgroup in this institution."""
         self.page.get_by_role("link", name="Request a workgroup").click()
+
+
+class ManageInstitutionsPage(BasePage):
+    """Site Admins manage every institution, at /spa/institutions/manage."""
+
+    PATH = "/spa/institutions/manage"
+
+    def goto(self) -> None:
+        """Open the page."""
+        self.page.goto(self.PATH)
+
+    def row(self, name: str) -> Locator:
+        """
+        Find an institution's row.
+
+        Args:
+            name: The institution's name.
+
+        Returns:
+            Locator for the row.
+        """
+        return self.page.get_by_role("row").filter(has_text=name)
+
+    def act(self, name: str, action: str) -> None:
+        """
+        Choose an action from an institution's Actions menu.
+
+        Args:
+            name: The institution's name.
+            action: The menu item, e.g. "Approve".
+        """
+        self.row(name).get_by_role("button", name="Actions").click()
+        self.page.get_by_role("menuitem", name=action).click()
