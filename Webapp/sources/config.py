@@ -180,6 +180,14 @@ class BaseConfig(object):  # class to store configuration variables
         "CHEMINVENTORY_API_URL", "https://app.cheminventory.net/api"
     )
 
+    # Whether creating workbooks, reactions and COSHH forms needs Active
+    # membership of the institution they belong to (docs/institutions-plan.md
+    # §3.4). Turn it on only once the membership backfill has been verified in
+    # production: until then someone without a membership row would be locked out.
+    INSTITUTION_MEMBERSHIP_REQUIRED = (
+        os.getenv("INSTITUTION_MEMBERSHIP_REQUIRED", "false").lower() == "true"
+    )
+
     # config for vite, used for react
     VITE_DEV_SERVER = (
         os.getenv("VITE_DEV_SERVER", "false").lower() == "true"

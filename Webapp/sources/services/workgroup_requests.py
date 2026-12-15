@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import List, Optional
 
 import pytz
+from markupsafe import escape
 from sources import models, services
 from sources.auxiliary import sanitise_user_input
 from sources.extensions import db
@@ -72,6 +73,29 @@ def pending_message(workgroup: models.WorkGroup) -> str:
     return (
         f"The Workgroup {workgroup.name} is awaiting approval. Workbooks and "
         "reactions can be created once it has been approved."
+    )
+
+
+def creation_refusal(
+    person: Optional[models.Person], workgroup: models.WorkGroup
+) -> Optional[str]:
+    """
+    Why a person can't create a workbook or reaction in a workgroup, or None if
+    they can. The workgroup must be approved, and they must be a member of its
+    institution when that is required (services.institutions.membership_required).
+    The usual workgroup and workbook role checks still apply on top.
+
+    Args:
+        person: Who is creating something.
+        workgroup: The workgroup it would belong to.
+
+    Returns:
+        A message to show, or None.
+    """
+    if is_pending(workgroup):
+        return pending_message(workgroup)
+    return services.institutions.membership_refusal(
+        person, workgroup.Institution, f"the Workgroup {workgroup.name}"
     )
 
 
@@ -213,8 +237,9 @@ def request_workgroup(
     _notify(
         services.institutions.admins_of(institution),
         "New Workgroup Request",
-        f"{person.user.fullname} has requested a new Workgroup, {name}, in "
-        f"{institution.name}. {_where_to_decide(institution)}",
+        f"{escape(person.user.fullname)} has requested a new Workgroup, "
+        f"{escape(name)}, in {escape(institution.name)}. "
+        f"{_where_to_decide(institution)}",
         wg_request="yes",
     )
     db.session.commit()
@@ -349,7 +374,8 @@ def decide_request(
     _notify(
         [pi],
         "Your Request to Create a Workgroup",
-        f"Your Workgroup request for {name} at {institution.name} has been "
+        f"Your Workgroup request for {escape(name)} at {escape(institution.name)} "
+        "has been "
         f"{'approved' if approve else 'denied'}.",
     )
     if approve:

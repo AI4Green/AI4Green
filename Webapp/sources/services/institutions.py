@@ -12,6 +12,7 @@ from enum import Enum
 from typing import Dict, FrozenSet, List, Optional
 
 from flask import current_app
+from markupsafe import escape
 from sources import models, services
 from sources.extensions import db
 from sqlalchemy import func
@@ -404,6 +405,42 @@ def has_role_in_any_institution(
     ).scalar()
 
 
+def membership_required() -> bool:
+    """
+    Whether creating workbooks, reactions and COSHH forms needs membership of
+    their institution: the INSTITUTION_MEMBERSHIP_REQUIRED setting, off until
+    the membership backfill has been verified in production.
+    """
+    return bool(current_app.config.get("INSTITUTION_MEMBERSHIP_REQUIRED", False))
+
+
+def membership_refusal(
+    person: Optional[models.Person], institution: models.Institution, place: str
+) -> Optional[str]:
+    """
+    Why a person can't create workbooks, reactions or COSHH forms in an
+    institution, or None if they can: they must be an Active member of it,
+    when membership_required(). Site Admins always can.
+
+    Args:
+        person: Who is creating something.
+        institution: The institution it would belong to.
+        place: Where they are working, for the message, e.g. "the Workgroup X".
+
+    Returns:
+        A message to show, or None.
+    """
+    if not membership_required() or has_institution_role(
+        person, institution, models.InstitutionRole.MEMBER
+    ):
+        return None
+    return (
+        f"{place[0].upper()}{place[1:]} belongs to {institution.name}. Only its "
+        "members can create workbooks, reactions or COSHH forms there. Ask to "
+        "join it from the Institutions page."
+    )
+
+
 # --- membership -------------------------------------------------------------
 
 
@@ -495,7 +532,7 @@ def request_membership(
     _notify(
         admins_of(institution),
         "Institution Membership Request",
-        f"{person.user.fullname} has asked to join {institution.name}.",
+        f"{escape(person.user.fullname)} has asked to join {escape(institution.name)}.",
     )
     db.session.commit()
     services.institution_history.record(
@@ -530,7 +567,7 @@ def decide_membership(
     _notify(
         [person],
         "Institution Membership Decision",
-        f"Your request to join {institution.name} has been {outcome}.",
+        f"Your request to join {escape(institution.name)} has been {outcome}.",
     )
     db.session.commit()
     services.institution_history.record(
@@ -566,7 +603,7 @@ def remove_member(
         _notify(
             [person],
             "Institution Membership Removed",
-            f"You have been removed from {institution.name}.",
+            f"You have been removed from {escape(institution.name)}.",
         )
     db.session.commit()
     services.institution_history.record(
@@ -607,7 +644,7 @@ def set_member_role(
     _notify(
         [membership.person],
         "Institution Role Change",
-        f"Your role in {institution.name} is now {role.value}.",
+        f"Your role in {escape(institution.name)} is now {escape(role.value)}.",
     )
     db.session.commit()
     services.institution_history.record(
@@ -717,8 +754,8 @@ def request_institution(
     _notify(
         admins_of(get_default_institution()),
         "New Institution Request",
-        f"{person.user.fullname} has requested a new institution, "
-        f"{institution.name}.",
+        f"{escape(person.user.fullname)} has requested a new institution, "
+        f"{escape(institution.name)}.",
     )
     db.session.commit()
     services.institution_history.record(person, institution, "Institution Requested")
@@ -757,7 +794,7 @@ def decide_institution(
         _notify(
             [requester],
             "Institution Request Decision",
-            f"Your request for the institution {name} has been "
+            f"Your request for the institution {escape(name)} has been "
             f"{'approved. You are its Admin' if approve else 'denied'}.",
         )
     # record before a denied institution is deleted, while it has an id

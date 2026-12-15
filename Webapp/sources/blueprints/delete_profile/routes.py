@@ -7,6 +7,7 @@ from flask_login import (  # protects a view function against anonymous users
     current_user,
     login_required,
 )
+from markupsafe import escape
 from sources import models, services
 from sources.auxiliary import get_notification_number, get_workgroups
 from sources.extensions import db
@@ -95,8 +96,9 @@ def confirm_delete_profile() -> Response:
                     notification = models.Notification(
                         person=admin.id,
                         type="A Workgroup has been archived",
-                        info=f"A PI has deleted their profile and Workgroup, {wg.name}, "
-                        f"in {wg.Institution.name}, has been archived.",
+                        info=f"A PI has deleted their profile and Workgroup, "
+                        f"{escape(wg.name)}, in {escape(wg.Institution.name)}, "
+                        "has been archived.",
                         time=datetime.now(),
                         status="active",
                     )

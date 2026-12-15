@@ -15,7 +15,7 @@ import {
 import { SectionForm } from "components/section-form";
 import { Formik, Form } from "formik";
 import { useBackendApi } from "contexts";
-import { useCoshhFormsList, useProject } from "api";
+import { errorMessage, useCoshhFormsList, useProject } from "api";
 import { FormikInput, MultiSelectField } from "components/core/forms";
 import { CoshhExportActions } from "./export";
 
@@ -66,7 +66,11 @@ const useCoshhCreateForm = ({
       }
     } catch (e) {
       console.error(e);
-      setFeedback({ status: "error", message: "Failed to create COSHH form" });
+      // e.g. the workgroup awaits approval, or the user isn't in its institution
+      setFeedback({
+        status: "error",
+        message: await errorMessage(e, "Failed to create COSHH form"),
+      });
     } finally {
       setIsLoading(false);
     }

@@ -53,8 +53,11 @@ def create_workbook(workgroup: str) -> Response:
         .filter(models.WorkGroup.name == workgroup_name)
         .first()
     )
-    if services.workgroup_requests.is_pending(workgroup):
-        flash(services.workgroup_requests.pending_message(workgroup))
+    refusal = services.workgroup_requests.creation_refusal(
+        current_user.Person, workgroup
+    )
+    if refusal:
+        flash(refusal)
         return redirect(
             url_for("workgroup.workgroup", workgroup_selected=workgroup_name)
         )
