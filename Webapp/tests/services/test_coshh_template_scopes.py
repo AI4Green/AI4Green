@@ -168,6 +168,29 @@ def test_only_their_managers_change_templates(app: Flask):
     )
 
 
+def test_anyone_who_sees_a_template_reads_its_sections(app: Flask):
+    institution = _institution(app)
+    stock = _stock_template(app)
+    with app.app_context():
+        section_id = db.session.get(models.COSHHTemplate, stock["id"]).sections[0].id
+    # an H&S Admin can't manage a stock template, but can read it
+    client = institution["hs_admin"]
+    assert client.get(f"/api/sections/{section_id}").status_code == 200
+    fields = client.get(f"/api/sections/{section_id}/fields")
+    assert fields.status_code == 200
+    assert [f["name"] for f in fields.json] == ["Flammable"]
+    assert client.post(f"/api/sections/{section_id}/fields", json=[]).status_code == 403
+
+    own = _create(institution["hs_admin"], institution["id"]).json["id"]
+    with app.app_context():
+        own_section = services.sections.create_section(
+            name="Own", sort_order=1, template=db.session.get(models.Template, own)
+        ).id
+    assert (
+        institution["outsider"].get(f"/api/sections/{own_section}").status_code == 404
+    )
+
+
 def test_site_admins_manage_coshh_templates(app: Flask):
     site_admin = _client(app, _user(app, "site_admin", site_admin=True))
     assert "CreateCoshhTemplates" in site_admin.get("/api/users/me").json["permissions"]
