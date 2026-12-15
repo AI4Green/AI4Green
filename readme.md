@@ -43,11 +43,11 @@ Error with lib magic? [See here](#python-magic)
 
 Configuration of AI4Green is controlled by `AI4Green/Webapp/sources/config.py`, the default values are included, but can be overridden by setting environment variables.
 
-`SQLALCHEMY_DATABASE_URI`: Postgres database connection string. 
+`SQLALCHEMY_DATABASE_URI`: Postgres database connection string.
 
 `COMPOUND_LIMIT`: Sets the limit for the number of compounds extracted from PubChem. Note that a large database can cause smaller servers to crash.
 
-`MAIL`: Ai4Green is configured to send email alerts triggered by actions such as managing and creating Workgroups. Functionality such as password reset requires email support. 
+`MAIL`: Ai4Green is configured to send email alerts triggered by actions such as managing and creating Workgroups. Functionality such as password reset requires email support.
 See `AI4Green/Webapp/sources/config.py` lines `55 to 64` to edit this configuration.
 
 We use `Flask-Mail`, which can be set up by providing the email address and password. Note that you may need to configure your email account to allow messages to be sent from the application.
@@ -64,7 +64,7 @@ Next, with your conda environment activated, navigate to the Webapp directory
 
 `cd Webapp`
 
-Make the database migrations 
+Make the database migrations
 
 `flask db upgrade`
 
@@ -79,7 +79,7 @@ Finally, the user decides whether to add PubChem Compound data to the existing d
 
 To seed the data from the pubchem download, run
 
-`flask seed-db` 
+`flask seed-db`
 
 To update your version of pubchem at any time, run
 
@@ -89,13 +89,22 @@ To update your version of pubchem at any time, run
 
 Seed the data in `seed_data.yaml` to include default users
 
-`flask seed-users` 
+`flask seed-users`
 
-Otherwise, you can create a new user through the CLI, by running 
+Otherwise, you can create a new user through the CLI, by running
 
-`flask add-user` 
+`flask add-user`
 
 and following the prompts.
+
+#### Roles
+
+AI4Green has two kinds of role:
+
+- **Site roles**, one per user: **Site Admin** runs the whole site (the admin dashboard, approving and managing institutions, stock COSHH templates). Everyone else is **Standard**.
+- **Institution roles**, one per institution a user belongs to: **Member**, **H&S Admin** (manages the institution's COSHH templates) or **Admin** (also manages its members, details and workgroup requests). Every user is a Member of the Default Institution, and can join or request other institutions from the Institutions page.
+
+`flask add-user` asks for a role: `site admin`, `standard`, or `H&S admin`, which makes a Standard user who is an H&S Admin of the Default Institution. Other institution roles are given in the app, by an institution's Admins or a Site Admin.
 
 ### Step 5 - Run AI4Green
 
@@ -111,7 +120,7 @@ AI4Green can now be accessed via your browser at [127.0.0.1:80/home/](http://127
 
 ### Step 6 - Deploy to Server (Optional)
 
-It is possible to deploy an instance of AI4Green to a remote server for increased data security and privacy. 
+It is possible to deploy an instance of AI4Green to a remote server for increased data security and privacy.
 
 A system administrator should be able to set up a version which is available on an organisation's internal server.
 
@@ -146,7 +155,7 @@ flask db upgrade # update the database
 ```
 
 ### Apache Kafka
-The `docker-compose.yaml` file contains the `kafka` service (which is supported by `zookerper`) and the `kafka-ui` service. `kafka-ui` can be used to set up a cluster and topics in the browser at http://localhost:8080. 
+The `docker-compose.yaml` file contains the `kafka` service (which is supported by `zookerper`) and the `kafka-ui` service. `kafka-ui` can be used to set up a cluster and topics in the browser at http://localhost:8080.
 
 **When using Kafka, make sure you set the environment variable `USE_KAFKA` to 1. Otherwise messages will be logged to the standard output. This behaviour is only for testing purposes where a Kafka instance is not required.**
 
@@ -202,4 +211,3 @@ A previous version of the PubChem compound data can be obtained by emailing [ai4
 - This can often be fixed by
 
 `pip install python-magic-bin`
-
