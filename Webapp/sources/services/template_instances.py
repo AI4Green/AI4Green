@@ -66,7 +66,8 @@ def add_new_coshh_instance(
     reaction, recording the institution it belongs to (see
     institution_for_new_instance). The user must be a member of that
     institution when services.institutions.membership_required(), and a
-    reaction's workgroup must be approved.
+    reaction's workgroup must be approved. The template must be one the user
+    may see, and a stock template or one of that institution's own.
 
     Args:
         template_id: The COSHH template id.
@@ -74,16 +75,23 @@ def add_new_coshh_instance(
         institution_id: The institution chosen for a standalone form, if any.
 
     Returns:
-        The new instance as a dict, or None if the template isn't a COSHH template.
+        The new instance as a dict, or None if the template isn't a COSHH
+        template the user may see.
 
     Raises:
         InstanceRefused: if the user may not create it there.
     """
     template = services.templates.get_coshh_template_by_id(template_id)
-    if template is None:
+    if template is None or not services.templates.can_view(template):
         return None
 
     institution = institution_for_new_instance(template, reaction, institution_id)
+    if not services.templates.allowed_in(template, institution):
+        raise InstanceRefused(
+            f"A COSHH form in {institution.name} must use a stock template or one "
+            f"of {institution.name}'s own.",
+            400,
+        )
     if reaction is not None:
         refusal = services.workgroup_requests.creation_refusal(
             current_user.Person, reaction.workbook.WorkGroup
