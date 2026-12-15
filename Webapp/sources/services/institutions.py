@@ -755,7 +755,9 @@ def request_institution(
         admins_of(get_default_institution()),
         "New Institution Request",
         f"{escape(person.user.fullname)} has requested a new institution, "
-        f"{escape(institution.name)}.",
+        f"{escape(institution.name)}. Go to "
+        '<a href="/spa/institutions/manage" id="manage_institutions">Manage '
+        "institutions</a> to decide.",
     )
     db.session.commit()
     services.institution_history.record(person, institution, "Institution Requested")
