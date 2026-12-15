@@ -5,7 +5,7 @@ Institutions, their memberships and their workgroup requests
 Anyone logged in can list and search Active institutions, request a new one and
 ask to join one. Site Admins approve, rename, archive and delete institutions;
 an institution's Admins edit its details, manage its members and decide its
-workgroup requests. The rules live in services.institutions and
+workgroup requests; its template managers choose its default COSHH template. The rules live in services.institutions and
 services.workgroup_requests; these routes only translate to and from JSON. Writes
 only accept JSON bodies.
 """
@@ -107,6 +107,14 @@ def _institution_dict(institution: models.Institution) -> Dict[str, Any]:
             services.institutions.get_membership(person, institution)
         ),
         "permissions": services.institutions.permissions_in(person, institution),
+        "defaultCoshhTemplate": (
+            {
+                "id": institution.default_coshh_template.id,
+                "name": institution.default_coshh_template.name,
+            }
+            if institution.default_coshh_template is not None
+            else None
+        ),
     }
 
 
@@ -346,6 +354,36 @@ def remove_member(institution_id: int, membership_id: int) -> Response:
     membership = _membership_of(institution, membership_id)
     _run(services.institutions.remove_member, membership, _person())
     return jsonify({"message": "Membership ended."})
+
+
+# --- the default COSHH template ---------------------------------------------
+
+
+@institutions_api_bp.route(
+    "/<int:institution_id>/default-coshh-template", methods=["PUT"]
+)
+@login_required
+def set_default_coshh_template(institution_id: int) -> Response:
+    """
+    Sets the COSHH template the institution's forms start from:
+    {"templateId": id}, or {"templateId": null} to clear it. Its H&S Admins
+    and Admins choose a stock template or one of its own.
+    """
+    data = json_body()
+    institution = _visible_institution(institution_id)
+    template_id = data.get("templateId")
+    template = None
+    if template_id is not None:
+        if isinstance(template_id, bool) or not isinstance(template_id, int):
+            abort(400, "templateId must be a number.")
+        template = db.session.get(models.Template, template_id)
+        if template is None:
+            abort(404)
+    try:
+        services.templates.set_institution_default(institution, template)
+    except services.templates.TemplateActionError as error:
+        abort(error.status_code, error.message)
+    return jsonify(_institution_detail(institution))
 
 
 # --- workgroup requests -----------------------------------------------------
