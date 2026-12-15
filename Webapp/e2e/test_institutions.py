@@ -36,7 +36,7 @@ def _approve_as_site_admin(log_in_as: Callable[[str, str], Page], name: str) -> 
     page = log_in_as(SITE_ADMIN_USERNAME, ROLE_USER_PASSWORD)
     manage = ManageInstitutionsPage(page)
     manage.goto()
-    expect(manage.row(name)).to_contain_text("Awaiting approval")
+    expect(manage.row(name)).to_contain_text("Pending")
     manage.act(name, "Approve")
     expect(manage.toast(f"{name} has been approved")).to_be_visible()
     expect(manage.row(name)).to_contain_text("Active")

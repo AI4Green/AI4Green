@@ -33,8 +33,9 @@ import {
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 
+// short labels: the status column is narrow
 const STATUS_BADGES = {
-  [INSTITUTION_STATUS.Pending]: { label: "Awaiting approval", color: "orange" },
+  [INSTITUTION_STATUS.Pending]: { label: "Pending", color: "orange" },
   [INSTITUTION_STATUS.Active]: { label: "Active", color: "green" },
   [INSTITUTION_STATUS.Archived]: { label: "Archived", color: "gray" },
 };
