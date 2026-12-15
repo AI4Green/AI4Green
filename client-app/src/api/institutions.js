@@ -36,6 +36,8 @@ const membershipPath = (institutionId, membershipId) =>
 
 export const institutionFetchKeys = {
   institutionsList: "institutions/",
+  // every institution with Site Admin details, for managing them
+  allInstitutions: "institutions/?status=ALL",
   institution: (institutionId) => institutionPath(institutionId),
   pendingMemberships: (institutionId) =>
     `${institutionPath(institutionId)}/memberships?status=PENDING`,
@@ -90,6 +92,27 @@ export const getInstitutionsApi = ({ api }) => ({
       })
       .json(),
 
+  /** Site Admins: approves a Pending institution; its requester is its Admin. */
+  approve: (institutionId) =>
+    api.post(`${institutionPath(institutionId)}/approve`, { json: {} }).json(),
+
+  /** Site Admins: denies a Pending institution, which is deleted. */
+  deny: (institutionId) =>
+    api.post(`${institutionPath(institutionId)}/deny`, { json: {} }).json(),
+
+  /** Site Admins: archives an institution, which makes it read-only. */
+  archive: (institutionId) =>
+    api.post(`${institutionPath(institutionId)}/archive`, { json: {} }).json(),
+
+  /** Site Admins: deletes an institution that holds nothing. */
+  remove: (institutionId) => api.delete(institutionPath(institutionId)).json(),
+
+  /** Site Admins: makes the user with this email an Admin of the institution. */
+  assignAdmin: (institutionId, email) =>
+    api
+      .post(`${institutionPath(institutionId)}/admins`, { json: { email } })
+      .json(),
+
   /** Approves a request for a new workgroup, so it can be used. */
   approveWorkgroupRequest: (institutionId, requestId) =>
     api
@@ -111,6 +134,14 @@ export const getInstitutionsApi = ({ api }) => ({
 export const useInstitutionsList = () => {
   const { apiFetcher } = useBackendApi();
   return useSWR(institutionFetchKeys.institutionsList, apiFetcher, {
+    suspense: true,
+  });
+};
+
+/** Every institution, with counts, Admins and requesters, for Site Admins. */
+export const useAllInstitutions = () => {
+  const { apiFetcher } = useBackendApi();
+  return useSWR(institutionFetchKeys.allInstitutions, apiFetcher, {
     suspense: true,
   });
 };
