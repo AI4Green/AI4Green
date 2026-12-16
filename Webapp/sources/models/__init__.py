@@ -65,6 +65,7 @@ from .workbook import WorkBook
 from .workgroup import WorkGroup
 from .workgroup_compound import WorkgroupCompound
 from .workgroup_request import WorkGroupRequest
+from .workgroup_transfer_request import TransferStatus, WorkGroupTransferRequest
 from .workup import (
     WorkupCategory,
     WorkupMaterialFate,
