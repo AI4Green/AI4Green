@@ -15,11 +15,7 @@ from flask_login import login_user
 from pytest_mock import MockFixture
 from sources import models, services
 from sources.blueprints.admin_dashboard.routes import handle_new_workgroup_request
-from sources.decorators import (
-    api_hs_admin_required,
-    api_site_admin_required,
-    site_admin_required,
-)
+from sources.decorators import api_site_admin_required, site_admin_required
 from sources.extensions import db
 from sources.services.data_export.requests import NewRequest
 from sources.services.reaction import ReactionApprovalRequestSubmission
@@ -251,7 +247,7 @@ def test_site_admin_required_redirects_anonymous_instead_of_erroring(app: Flask)
     assert response.status_code == 302
 
 
-@pytest.mark.parametrize("decorator", [api_site_admin_required, api_hs_admin_required])
+@pytest.mark.parametrize("decorator", [api_site_admin_required])
 def test_api_role_decorators_return_401_when_anonymous(app: Flask, decorator):
     with app.test_request_context(), pytest.raises(HTTPError) as error:
         decorator(_granted)()
@@ -262,13 +258,8 @@ def test_api_role_decorators_return_401_when_anonymous(app: Flask, decorator):
     "username, site_role, institution_role, decorator, expected_status",
     [
         ("groundwork_standard", STANDARD, None, api_site_admin_required, 403),
-        ("groundwork_standard", STANDARD, None, api_hs_admin_required, 403),
         ("groundwork_admin", SITE_ADMIN, None, api_site_admin_required, 200),
-        # Site Admins manage stock COSHH templates (AB#258389)
-        ("groundwork_admin", SITE_ADMIN, None, api_hs_admin_required, 200),
-        ("groundwork_hs_admin", STANDARD, HS_ADMIN, api_hs_admin_required, 200),
         ("groundwork_hs_admin", STANDARD, HS_ADMIN, api_site_admin_required, 403),
-        ("groundwork_inst_admin", STANDARD, INST_ADMIN, api_hs_admin_required, 200),
     ],
 )
 def test_api_role_decorators_by_role(

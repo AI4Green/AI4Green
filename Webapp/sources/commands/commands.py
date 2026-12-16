@@ -97,6 +97,11 @@ def seed_users() -> None:
     "--role",
     prompt=True,
     type=click.Choice(["site admin", "standard", "H&S admin"], case_sensitive=False),
+    help=(
+        '"site admin" or "standard" is the site-wide role. "H&S admin" makes a '
+        "standard user who is an H&S Admin of the Default Institution: H&S "
+        "Admin is an institution role, not a site role."
+    ),
 )
 @with_appcontext
 def add_user(
@@ -107,7 +112,8 @@ def add_user(
     role: Union[Literal["site admin"], Literal["standard"], Literal["h&s admin"]],
 ) -> None:
     """
-    Adds a user to the database.
+    Adds a verified user to the database, as a member of the Default
+    Institution.
 
     Args:
         username: Username for the user.
