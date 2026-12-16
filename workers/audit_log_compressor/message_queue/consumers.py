@@ -34,7 +34,7 @@ class AzureQueueConsumer(BaseQueueConsumer):
         """Poll messages from topics and returns them.
 
         Args:
-            poll_duration_sec (int): Length of time to poll kafka for, in seconds
+            poll_duration_sec (int): Length of time to poll for, in seconds
         """
         messages = []
 
