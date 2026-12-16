@@ -50,6 +50,7 @@ from . import (
     workbook,
     workgroup,
     workgroup_requests,
+    workgroup_transfers,
     workup,
     workup_steps,
 )
