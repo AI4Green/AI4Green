@@ -200,6 +200,14 @@ class TestConfig(BaseConfig):
     DEBUG = True
     LIVESERVER_PORT = 8943
     LOGIN_DISABLED = False
+    # load_dotenv() lets a local .env reach this class through BaseConfig, so
+    # pin the dev-only settings that would break the tests:
+    # - SERVER_NAME: the e2e server runs on 127.0.0.1 at a random port, and a
+    #   SERVER_NAME that does not match makes Flask return 404 for every page.
+    # - VITE_DEV_SERVER: pages would load scripts from the Vite dev server, not
+    #   the built bundle, and render blank when it is not running.
+    SERVER_NAME = None
+    VITE_DEV_SERVER = False
     # The test fixtures call db.drop_all(), which drops the tables of every bind
     # below. None of them may default to a database the app itself uses (see
     # DevConfig): each defaults to the testdb container or a test-only file.
