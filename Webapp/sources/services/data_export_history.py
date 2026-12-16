@@ -6,7 +6,7 @@ from sources.services.message_queue.serde import MessageSerdeMixin
 
 @dataclass
 class DataExportMessage(MessageSerdeMixin):
-    """Class for creating a kafka message for the data_export_history topic"""
+    """Class for creating a message for the data_export_history queue"""
 
     full_name: str
     email: str
@@ -56,7 +56,7 @@ class DataExportMessage(MessageSerdeMixin):
 
 
 def send_message(message: DataExportMessage):
-    """Send a message to the kafka producer in the data_export_history topic.
+    """Send a message to the data_export_history queue.
     Args:
         message (DataExportMessage): The message to send to the queue in the DataExportMessage format
     """
