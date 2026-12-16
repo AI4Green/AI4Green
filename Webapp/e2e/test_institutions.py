@@ -2,7 +2,9 @@
 Journeys: a user requests an institution, a Site Admin approves it, a colleague
 asks to join and the new institution's Admin lets them in. The colleague then
 requests a workgroup there, which the Admin approves before the colleague can
-make a workbook and a reaction in it.
+make a workbook and a reaction in it. Finally the colleague moves the workgroup
+to the Default Institution, which the institution's Admin and a Site Admin
+approve.
 
 A Site Admin approves the institution on Manage institutions.
 """
@@ -12,7 +14,11 @@ from typing import Callable
 
 from e2e.pages.create_workbook_page import CreateWorkbookPage
 from e2e.pages.create_workgroup_page import CreateWorkgroupPage
-from e2e.pages.institutions_pages import InstitutionsPage, ManageInstitutionsPage
+from e2e.pages.institutions_pages import (
+    InstitutionsPage,
+    ManageInstitutionsPage,
+    WorkgroupTransferPage,
+)
 from e2e.pages.reaction_constructor_page import ReactionConstructorPage
 from e2e.pages.reaction_list_page import ReactionListPage
 from e2e.seed_data import (
@@ -29,6 +35,7 @@ INSTITUTION = "E2E University of Testing"
 WORKGROUP = "E2E Testing Lab"
 WORKBOOK = "E2E Testing Book"
 REACTION = "E2E Testing Reaction"
+DEFAULT_INSTITUTION = "Default Institution"
 
 
 def _approve_as_site_admin(log_in_as: Callable[[str, str], Page], name: str) -> None:
@@ -120,6 +127,35 @@ def test_request_approve_and_join_an_institution(
     reaction_list.create_reaction(REACTION)
     expect(colleague).to_have_url(re.compile(r"/sketcher/"))
     expect(ReactionConstructorPage(colleague).heading).to_contain_text(REACTION)
+
+    # the colleague, its PI, starts moving the workgroup to the Default
+    # Institution from Manage Workgroup
+    colleague.goto(f"/manage_workgroup/{WORKGROUP}")
+    colleague.locator("#transfer-workgroup").click()
+    transfer_page = WorkgroupTransferPage(colleague)
+    expect(transfer_page.heading(WORKGROUP)).to_be_visible()
+    transfer_page.start(DEFAULT_INSTITUTION)
+    expect(transfer_page.toast(f"Transfer of {WORKGROUP} started")).to_be_visible()
+    expect(transfer_page.transfer_to(DEFAULT_INSTITUTION)).to_contain_text(
+        "Waiting for approval"
+    )
+
+    # the institution's Admin approves it on the institution page
+    institutions.goto()
+    institution_page = institutions.open(INSTITUTION)
+    expect(institution_page.transfers).to_contain_text(WORKGROUP)
+    institution_page.approve_transfer(WORKGROUP)
+    expect(institution_page.toast(f"approved moving {WORKGROUP}")).to_be_visible()
+
+    # a Site Admin approves for the Default Institution, which moves it
+    site_admin = log_in_as(SITE_ADMIN_USERNAME, ROLE_USER_PASSWORD)
+    site_admin.goto(colleague.url)
+    site_admin_view = WorkgroupTransferPage(site_admin)
+    site_admin_view.approve(WORKGROUP)
+    expect(site_admin_view.transfer_to(DEFAULT_INSTITUTION)).to_contain_text(
+        "Completed"
+    )
+    expect(site_admin.get_by_text(f"Belongs to {DEFAULT_INSTITUTION}")).to_be_visible()
 
 
 def test_user_menu_leads_to_institutions(logged_in_page: Page) -> None:
