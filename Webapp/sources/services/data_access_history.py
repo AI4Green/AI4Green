@@ -7,7 +7,7 @@ from sources.services.message_queue.serde import MessageSerdeMixin
 
 @dataclass
 class DataAccessMessage(MessageSerdeMixin):
-    """Class for creating a kafka message for the data_access_history topic"""
+    """Class for creating a message for the data-access-history queue"""
 
     full_name: str
     email: str
@@ -43,7 +43,7 @@ class DataAccessMessage(MessageSerdeMixin):
 
 
 def send_message(message: DataAccessMessage):
-    """Send a message to the kafka producer in the data_access_history topic.
+    """Send a message to the data-access-history queue.
     Args:
         message (DataAccessMessage): The message to send to the queue in the DataAccessMessage format
     """
