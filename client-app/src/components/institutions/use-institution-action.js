@@ -32,6 +32,14 @@ export const useInstitutionAction = (institutionId) => {
         const refreshes = [
           mutate(institutionFetchKeys.institutionsList),
           mutate(institutionFetchKeys.allInstitutions),
+          // a transfer changes the workgroup's transfers and both
+          // institutions' pages
+          mutate(
+            (key) =>
+              typeof key === "string" &&
+              (key.startsWith("workgroup-transfers") ||
+                key.startsWith("institutions/")),
+          ),
         ];
         if (institutionId) {
           refreshes.push(

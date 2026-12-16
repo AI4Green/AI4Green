@@ -43,7 +43,16 @@ export const institutionFetchKeys = {
     `${institutionPath(institutionId)}/memberships?status=PENDING`,
   workgroupRequests: (institutionId) =>
     `${institutionPath(institutionId)}/workgroup-requests`,
+  // pending transfers into or out of an institution, for its Admins
+  institutionTransfers: (institutionId) =>
+    `workgroup-transfers/?institutionId=${safeId(institutionId)}`,
+  // a workgroup, its institution and its transfers
+  workgroupTransfers: (workgroupId) =>
+    `workgroup-transfers/workgroups/${safeId(workgroupId)}`,
 };
+
+const transferPath = (transferId) =>
+  `workgroup-transfers/${safeId(transferId)}`;
 
 const workgroupRequestPath = (institutionId, requestId) =>
   `${institutionFetchKeys.workgroupRequests(institutionId)}/${safeId(requestId)}`;
@@ -128,6 +137,28 @@ export const getInstitutionsApi = ({ api }) => ({
         json: {},
       })
       .json(),
+
+  /**
+   * Starts moving a workgroup to another institution. The user's approval is
+   * given for each party they belong to.
+   */
+  startTransfer: (workgroupId, toInstitutionId) =>
+    api
+      .post("workgroup-transfers/", {
+        json: {
+          workgroupId: safeId(workgroupId),
+          toInstitutionId: safeId(toInstitutionId),
+        },
+      })
+      .json(),
+
+  /** Approves a transfer; the last approval moves the workgroup. */
+  approveTransfer: (transferId) =>
+    api.post(`${transferPath(transferId)}/approve`, { json: {} }).json(),
+
+  /** Denies a transfer, which ends it. */
+  denyTransfer: (transferId) =>
+    api.post(`${transferPath(transferId)}/deny`, { json: {} }).json(),
 });
 
 /** Active institutions, plus the user's own Pending requests. */
@@ -177,6 +208,29 @@ export const useWorkgroupRequests = (institutionId, enabled) => {
   const { apiFetcher } = useBackendApi();
   return useSWR(
     enabled ? institutionFetchKeys.workgroupRequests(institutionId) : null,
+    apiFetcher,
+    { suspense: true },
+  );
+};
+
+/**
+ * Pending transfers into or out of an institution, for its Admins. Pass
+ * `enabled` false for anyone else: the backend would refuse them.
+ */
+export const useInstitutionTransfers = (institutionId, enabled) => {
+  const { apiFetcher } = useBackendApi();
+  return useSWR(
+    enabled ? institutionFetchKeys.institutionTransfers(institutionId) : null,
+    apiFetcher,
+    { suspense: true },
+  );
+};
+
+/** A workgroup, the institution it belongs to, and its transfers. */
+export const useWorkgroupTransfers = (workgroupId) => {
+  const { apiFetcher } = useBackendApi();
+  return useSWR(
+    institutionFetchKeys.workgroupTransfers(workgroupId),
     apiFetcher,
     { suspense: true },
   );
