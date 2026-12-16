@@ -84,6 +84,8 @@ def manage_workgroup(workgroup: str, has_request: str = "no") -> Response:
         "work_structures/manage_workgroup.html",
         workgroups=workgroups,
         current_workgroup=current_workgroup,
+        workgroup_id=wg.id,
+        institution_name=wg.Institution.name,
         pi=pi,
         sr=sr,
         sm=sm,
