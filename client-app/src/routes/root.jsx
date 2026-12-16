@@ -7,6 +7,7 @@ import { Route, Routes } from "react-router-dom";
 import { CoshhForms } from "./coshh-forms";
 import { COSHH } from "./coshh.jsx";
 import { Institutions } from "./institutions";
+import { Workgroups } from "./workgroups";
 import InventoryPage from "components/inventory/inventory-page.jsx";
 import LocationsPage from "components/inventory/locations-page.jsx";
 
@@ -29,6 +30,7 @@ export const Root = () => {
         <Route path="coshh-form-management/*" element={<CoshhForms />} />
         <Route path="my-coshh-forms/*" element={<COSHH />} />
         <Route path="institutions/*" element={<Institutions />} />
+        <Route path="workgroups/*" element={<Workgroups />} />
 
         <Route path="search" element={<SearchPage />} />
 

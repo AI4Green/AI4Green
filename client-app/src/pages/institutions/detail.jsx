@@ -18,6 +18,7 @@ import {
   PendingRequests,
 } from "components/institutions/members";
 import { DefaultCoshhTemplate } from "components/institutions/default-coshh-template";
+import { InstitutionTransfers } from "components/institutions/transfers";
 import { useInstitutionAction } from "components/institutions/use-institution-action";
 import {
   WorkgroupRequests,
@@ -129,6 +130,9 @@ export const InstitutionPage = () => {
   const canApproveWorkgroups = institution.permissions.includes(
     INSTITUTION_PERMISSIONS.ApproveWorkgroups,
   );
+  // its Admins, or Site Admins, who also see transfers they can't approve
+  const seesTransfers =
+    canApproveWorkgroups && institution.status !== INSTITUTION_STATUS.Pending;
   // Site Admins have every permission everywhere, but a workgroup can only be
   // requested in an institution the user belongs to
   const canRequestWorkgroup =
@@ -218,6 +222,12 @@ export const InstitutionPage = () => {
             <WorkgroupRequests institution={institution} />
           </>
         )}
+      {seesTransfers && (
+        <>
+          <Divider />
+          <InstitutionTransfers institution={institution} />
+        </>
+      )}
       {institution.myMembership?.status === MEMBERSHIP_STATUS.Active &&
         institution.status !== INSTITUTION_STATUS.Pending && (
           <>
@@ -231,6 +241,7 @@ export const InstitutionPage = () => {
           <WorkgroupsList
             institution={institution}
             canRequest={canRequestWorkgroup}
+            canTransfer={canApproveWorkgroups}
           />
         </>
       )}

@@ -17,6 +17,7 @@ import {
 import { useWorkgroupRequests } from "api";
 import { Badge } from "components/core/Badge";
 import { useBackendApi } from "contexts";
+import { Link as RouterLink } from "react-router-dom";
 import { useInstitutionAction } from "./use-institution-action";
 
 /**
@@ -26,8 +27,10 @@ import { useInstitutionAction } from "./use-institution-action";
  * @param {object} props
  * @param {object} props.institution The institution, with `workgroups`.
  * @param {boolean} props.canRequest Whether the user may request a workgroup.
+ * @param {boolean} props.canTransfer Whether to link to each workgroup's
+ *   transfer page (for the institution's Admins).
  */
-export const WorkgroupsList = ({ institution, canRequest }) => {
+export const WorkgroupsList = ({ institution, canRequest, canTransfer }) => {
   const { workgroups } = institution;
   return (
     <VStack align="stretch" spacing={2}>
@@ -59,6 +62,18 @@ export const WorkgroupsList = ({ institution, canRequest }) => {
                 {/* NULL means an older workgroup; false means awaiting approval */}
                 {workgroup.approved === false && (
                   <Badge label="Awaiting approval" colorScheme="orange" />
+                )}
+                {canTransfer && workgroup.approved !== false && (
+                  <Button
+                    as={RouterLink}
+                    to={`/workgroups/${workgroup.id}/transfer`}
+                    size="xs"
+                    variant="ghost"
+                    colorScheme="blue"
+                    aria-label={`Move ${workgroup.name}`}
+                  >
+                    Move
+                  </Button>
                 )}
               </HStack>
             </ListItem>
