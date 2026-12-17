@@ -97,7 +97,8 @@ function findActiveWorkgroupAndWorkbook() {
             // Iterate through the focused icons and check their classes
             focusedIcons.forEach(function(icon) {
                 if (icon.classList.contains('workgroup')) {
-                    workgroup = icon.id;
+                    // workgroup icons carry the workgroup's id
+                    workgroup = icon.dataset.id;
                 }
                 if (icon.classList.contains('workbook')) {
                     workbook = icon.id;
@@ -128,7 +129,7 @@ function loadIcons(selected, type){
       body: JSON.stringify({
         input: selected,
         load_type: type,
-        activeWorkgroup: activeIcons[0]
+        workgroup_id: activeIcons[0]
       })
     })
     .then(function(response) {return response.json()} )
@@ -150,7 +151,7 @@ function loadIcons(selected, type){
  */
 function newReactionSetup() {
     activeIcons = findActiveWorkgroupAndWorkbook()
-    $("#active-workgroup").val(activeIcons[0])
+    $("#active-workgroup-id").val(activeIcons[0])
     $("#active-workbook").val(activeIcons[1])
 
     fetch("/get_new_reaction_id", {
@@ -159,7 +160,7 @@ function newReactionSetup() {
       },
       method: "POST",
       body: JSON.stringify({
-        workgroup: activeIcons[0],
+        workgroup_id: activeIcons[0],
         workbook: activeIcons[1],
       })
     })

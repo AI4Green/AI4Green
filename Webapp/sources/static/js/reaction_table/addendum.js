@@ -1,6 +1,6 @@
 function saveNewReactionNoteToDatabase(){
     let reactionNoteText = $("#new-reaction-note-text").val()
-    let workgroup = $("#js-active-workgroup").val()
+    let workgroup = $("#js-active-workgroup-id").val()
     let workbook = $("#js-active-workbook").val()
     let reactionID = $("#js-reaction-id").val()
     $.ajax({
@@ -8,7 +8,7 @@ function saveNewReactionNoteToDatabase(){
         type: 'post',
         data: {
             reactionNoteText: reactionNoteText,
-            workgroup: workgroup,
+            workgroup_id: workgroup,
             workbook: workbook,
             reactionID: reactionID
         },

@@ -8,7 +8,7 @@ function novelCompoundDataFromSketcher() {
   let density = $("#js-new-compound-density").val();
   let concentration = $("#js-new-compound-concentration").val();
   let smiles = $("#js-new-compound-smiles").val();
-  let workgroup = $("#js-active-workgroup").val();
+  let workgroup = $("#js-active-workgroup-id").val();
   let workbook = $("#js-active-workbook").val();
   let polymer = $("#js-polymer").val();
   let requestData = {
@@ -19,7 +19,7 @@ function novelCompoundDataFromSketcher() {
     concentration: concentration,
     smiles: smiles,
     workbook: workbook,
-    workgroup: workgroup,
+    workgroup_id: workgroup,
     component: "component",
     source: "sketcher",
     polymer: polymer, // from reaction_table/routes via html
@@ -132,7 +132,7 @@ function submitNovelCompoundViaTable(component) {
   let molWeight = $(`#js-input-${component}-mw`).val();
   let concentration = $(`#js-input-${component}-concentration`).val();
   let workbook = $("#js-active-workbook").val();
-  let workgroup = $("#js-active-workgroup").val();
+  let workgroup = $("#js-active-workgroup-id").val();
   let confirmVal = true;
   if (molWeight === "" && smiles === "") {
     confirmVal = confirm(
@@ -152,7 +152,7 @@ function submitNovelCompoundViaTable(component) {
         density: density,
         molWeight: molWeight,
         concentration: concentration,
-        workgroup: workgroup,
+        workgroup_id: workgroup,
         workbook: workbook,
         component: component,
         source: "table",

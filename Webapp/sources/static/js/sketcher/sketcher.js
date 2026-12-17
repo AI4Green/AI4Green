@@ -198,7 +198,7 @@ async function reloadReaction() {
 
 function reloadReactionTable(reactionTableData) {
   let workbook = $("#js-active-workbook").val();
-  let workgroup = $("#js-active-workgroup").val();
+  let workgroup = $("#js-active-workgroup-id").val();
   let reactionID = $("#js-reaction-id").val();
   return fetch("/reload_reaction_table", {
     headers: {
@@ -208,7 +208,7 @@ function reloadReactionTable(reactionTableData) {
     body: JSON.stringify({
       reaction_table_data: reactionTableData,
       workbook: workbook,
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       reaction_id: reactionID,
     }),
   })
@@ -327,7 +327,7 @@ function updateFileAttachmentList() {
   return fetch("/get_file_attachment_list", {
     method: "POST",
     body: JSON.stringify({
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
       reactionID: reactionID,
     }),

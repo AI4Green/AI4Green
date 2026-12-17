@@ -1,5 +1,5 @@
 function downloadFile(clickedFile) {
-  let workgroup = $("#js-active-workgroup").val();
+  let workgroup = $("#js-active-workgroup-id").val();
   let workbook = $("#js-active-workbook").val();
   let reactionID = $("#js-reaction-id").val();
   let uuid = clickedFile.value;
@@ -7,7 +7,7 @@ function downloadFile(clickedFile) {
     url: "/_download_reaction_attachment",
     type: "post",
     data: {
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
       reactionID: reactionID,
       uuid: uuid,
@@ -28,7 +28,7 @@ function downloadFile(clickedFile) {
 }
 
 function viewFile(clicked_file) {
-  let workgroup = $("#js-active-workgroup").val();
+  let workgroup = $("#js-active-workgroup-id").val();
   let workbook = $("#js-active-workbook").val();
   let reactionID = $("#js-reaction-id").val();
   let uuid = clicked_file.value;
@@ -36,7 +36,7 @@ function viewFile(clicked_file) {
     url: "/view_reaction_attachment",
     type: "get",
     data: {
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
       reactionID: reactionID,
       uuid: uuid,
@@ -108,7 +108,7 @@ function validateFiles(filesToUpload) {
  */
 function appendReactionDataToForm(reactionFormData) {
   const { workgroup, workbook, reactionID } = getReactionFormVariables();
-  reactionFormData.append("workgroup", workgroup);
+  reactionFormData.append("workgroup_id", workgroup);
   reactionFormData.append("workbook", workbook);
   reactionFormData.append("reactionID", reactionID);
 }
@@ -119,7 +119,7 @@ function appendReactionDataToForm(reactionFormData) {
  */
 function getReactionFormVariables() {
   return {
-    workgroup: $("#js-active-workgroup").val(),
+    workgroup: $("#js-active-workgroup-id").val(),
     workbook: $("#js-active-workbook").val(),
     reactionID: getVal("#js-reaction-id"),
   };
@@ -202,7 +202,7 @@ function deleteFile(clickedFile) {
   if (!confirmFileDeletion(index)) {
     return;
   }
-  let workgroup = $("#js-active-workgroup").val();
+  let workgroup = $("#js-active-workgroup-id").val();
   let workbook = $("#js-active-workbook").val();
   let reactionID = $("#js-reaction-id").val();
   let uuid = clickedFile.value;
@@ -210,7 +210,7 @@ function deleteFile(clickedFile) {
     url: "/_delete_reaction_attachment",
     type: "delete",
     data: {
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
       reactionID: reactionID,
       uuid: uuid,

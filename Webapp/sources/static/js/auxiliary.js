@@ -94,7 +94,7 @@ function updateSelectedWorkGroup(origin_page = "") {
       url: "/updated_workgroup_dropdown",
       type: "post",
       datatype: "json",
-      data: { workgroup: workgroup, origin_page: origin_page },
+      data: { workgroup_id: workgroup, origin_page: origin_page },
       success: function (response) {
         // update dropdown with workbook options
         let dropdownSelect = $("#active-workbook");

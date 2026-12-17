@@ -299,7 +299,7 @@ async function showSummary(mode) {
   productPrimaryKeys = productPrimaryKeys.slice(0, -1);
 
   let reactionSmiles = $("#js-reaction-smiles").val();
-  let workgroup = $("#js-active-workgroup").val();
+  let workgroup = $("#js-active-workgroup-id").val();
   let workbook = $("#js-active-workbook").val();
   let demo = $("#js-demo").val();
   let polymerMode = false;
@@ -379,7 +379,7 @@ async function showSummary(mode) {
       productPhysicalForms: productPhysicalForms,
       reactionSmiles: reactionSmiles,
       print: "not to print",
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
       polymerMode: polymerMode,
       polymerIndices: polymerIndices,

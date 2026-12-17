@@ -73,7 +73,7 @@ function checkExportPermissions() {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
     }),
   })
@@ -104,7 +104,7 @@ function getReactionIDList() {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      workgroup: $("#active-workgroup").val(),
+      workgroup_id: $("#active-workgroup").val(),
       workbook: $("#active-workbook").val(),
     }),
   })
@@ -167,7 +167,7 @@ function makeDataExportRequest(exportFormat) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
       reactionIDList: reactionIDList,
       exportFormat: exportFormat,

@@ -5,7 +5,7 @@ function savePolymerMode() {
   // save only if reaction table has not loaded
   let reactionDiv = document.getElementById("reaction-table-div");
   if (reactionDiv.childNodes.length === 0) {
-    let workgroup = $("#js-active-workgroup").val();
+    let workgroup = $("#js-active-workgroup-id").val();
     let workbook = $("#js-active-workbook").val();
     let reactionID = $("#js-reaction-id").val();
     let polymerMode = $('input[id="polymer-mode-select"]').prop("checked");
@@ -20,7 +20,7 @@ function savePolymerMode() {
       url: "/_save_polymer_mode",
       type: "post",
       data: {
-        workgroup: workgroup,
+        workgroup_id: workgroup,
         workbook: workbook,
         reactionID: reactionID,
         reactionType: reactionType,
@@ -46,14 +46,14 @@ async function getPolymerMode() {
     return false;
   }
   return new Promise((resolve, reject) => {
-    let workgroup = $("#js-active-workgroup").val();
+    let workgroup = $("#js-active-workgroup-id").val();
     let workbook = $("#js-active-workbook").val();
     let reactionID = $("#js-reaction-id").val();
     $.ajax({
       url: "/_get_polymer_mode",
       type: "get",
       data: {
-        workgroup: workgroup,
+        workgroup_id: workgroup,
         workbook: workbook,
         reactionID: reactionID,
       },
