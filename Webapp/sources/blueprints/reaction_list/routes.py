@@ -22,7 +22,8 @@ from . import reaction_list_bp
 
 # delete reaction
 @reaction_list_bp.route(
-    "/delete_reaction/<reaction_id>/<workgroup>/<workbook>", methods=["GET", "POST"]
+    "/delete_reaction/<reaction_id>/<int:workgroup_id>/<workbook>",
+    methods=["GET", "POST"],
 )
 @login_required
 @workbook_member_required
@@ -30,13 +31,13 @@ from . import reaction_list_bp
     security="sessionAuth",
     description="Requires login and membership in the specified workbook and be the creator of the reaction.",
 )
-def delete_reaction(reaction_id: str, workgroup: str, workbook: str) -> Response:
+def delete_reaction(reaction_id: str, workgroup_id: int, workbook: str) -> Response:
     """
     Deletes a reaction from the list of reactions in the workbook by changing its status to 'inactive'.
 
     Args:
         reaction_id: the id of the reaction to be deleted
-        workgroup: the name of the workgroup that the workbook belongs to
+        workgroup_id: the id of the workgroup that the workbook belongs to
         workbook: the name of the workbook that the reaction belongs to
     Returns:
         flask.Response: Redirects to the workgroup page
@@ -52,7 +53,7 @@ def delete_reaction(reaction_id: str, workgroup: str, workbook: str) -> Response
         .join(models.User)
         .filter(models.Reaction.reaction_id == reaction_id)
         .filter(models.WorkBook.name == workbook)
-        .filter(models.WorkGroup.name == workgroup)
+        .filter(models.WorkGroup.id == workgroup_id)
         .filter(models.User.email == current_user.email)
         .first()
     )
@@ -68,8 +69,7 @@ def delete_reaction(reaction_id: str, workgroup: str, workbook: str) -> Response
     return redirect(
         url_for(
             "workgroup.workgroup",
-            # the reaction's workgroup, as this route still names it (AB#258466)
-            workgroup_id=reaction.workbook.WorkGroup.id,
+            workgroup_id=workgroup_id,
             workbook_selected=workbook,
         )
     )
@@ -87,7 +87,7 @@ def get_reactions() -> Response:
     """
     sort_crit = str(request.form.get("sortCriteria"))
     workbook_name = str(request.form.get("workbook"))
-    workgroup_name = str(request.form.get("workgroup"))
+    workgroup_name = services.workgroup.from_request(request.form)
     workbook = services.workbook.get_workbook_from_group_book_name_combination(
         workgroup_name, workbook_name
     )
@@ -184,7 +184,7 @@ def save_new_images():
         flask.Response: A JSON response with feedback
     """
     workbook_name = str(request.form.get("workbook"))
-    workgroup_name = str(request.form.get("workgroup"))
+    workgroup_name = services.workgroup.from_request(request.form)
     workbook = services.workbook.get_workbook_from_group_book_name_combination(
         workgroup_name, workbook_name
     )
@@ -212,7 +212,7 @@ def get_new_reaction_id() -> Response:
         flask.Response: A JSON response with the new reaction id
     """
     workbook_name = request.json.get("workbook")
-    workgroup_name = request.json.get("workgroup")
+    workgroup_name = services.workgroup.from_request(request.json)
 
     if workgroup_name is None or workbook_name is None:
         return jsonify("Bad Request"), status.HTTP_400_BAD_REQUEST

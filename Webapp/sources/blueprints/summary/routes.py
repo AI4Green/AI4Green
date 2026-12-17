@@ -26,7 +26,7 @@ def summary() -> Response:
         str(request.form["demo"]) == "demo" or str(request.form["tutorial"]) == "yes"
     ):
         # check user permission
-        workgroup_name = str(request.form["workgroup"])
+        workgroup_name = services.workgroup.from_request(request.form)
         workbook_name = str(request.form["workbook"])
         review = request.form.get("review")
         if not auxiliary.security_member_workgroup_workbook(

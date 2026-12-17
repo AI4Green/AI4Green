@@ -24,7 +24,7 @@ def autoupdate_reaction_table() -> flask.Response:
     polymer_indices = []
     polymer_mode = False
     if demo != "demo" and tutorial != "yes":
-        workgroup = request.json.get("workgroup")
+        workgroup = services.workgroup.from_request(request.json)
         workbook_name = request.json.get("workbook")
         workbook = services.workbook.get_workbook_from_group_book_name_combination(
             workgroup, workbook_name
@@ -160,7 +160,7 @@ def reload_reaction_table() -> flask.Response:
         flask.Response: A JSON response with the rendered reaction table
     """
     workbook = request.json.get("workbook")
-    workgroup = request.json.get("workgroup")
+    workgroup = services.workgroup.from_request(request.json)
     reaction_id = request.json.get("reaction_id")
     demo = request.json.get("demo")
     polymer_mode = False
@@ -231,7 +231,7 @@ def save_reaction_note():
     Returns:
         flask.Response: A JSON response with the reaction_note object
     """
-    workgroup_name = request.form["workgroup"]
+    workgroup_name = services.workgroup.from_request(request.form)
     workbook_name = request.form["workbook"]
     workbook_object = services.workbook.get_workbook_from_group_book_name_combination(
         workgroup_name, workbook_name

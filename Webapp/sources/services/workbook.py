@@ -1,7 +1,7 @@
-from typing import List
+from typing import List, Optional
 
 from flask_login import current_user
-from sources import models
+from sources import models, services
 from sources.extensions import db
 
 
@@ -32,12 +32,14 @@ def get(primary_key: int) -> models.WorkBook:
     )
 
 
-def get_workbooks_from_user_group_combination(workgroup: str) -> List[models.WorkBook]:
+def get_workbooks_from_user_group_combination(
+    workgroup: "services.workgroup.WorkGroupRef",
+) -> List[models.WorkBook]:
     """
     gets list of workbook objects from user and workbook
 
     Args:
-        workgroup: str, workbook to search
+        workgroup: the workgroup to search, or its name
         user: flask_login.current_user, current user to retrieve workbooks for
 
     Returns:
@@ -46,7 +48,7 @@ def get_workbooks_from_user_group_combination(workgroup: str) -> List[models.Wor
     return (
         db.session.query(models.WorkBook)
         .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup)
+        .filter(services.workgroup.matches(workgroup))
         .join(models.t_Person_WorkBook)
         .join(models.Person)
         .join(models.User)
@@ -56,12 +58,12 @@ def get_workbooks_from_user_group_combination(workgroup: str) -> List[models.Wor
 
 
 def get_workbook_from_group_book_name_combination(
-    workgroup_name: str, workbook_name: str
-) -> models.WorkBook:
+    workgroup_name: "services.workgroup.WorkGroupRef", workbook_name: str
+) -> Optional[models.WorkBook]:
     """
-    Gets the workbook object from the workbook name and the name of the workgroup it belongs to.
+    Gets the workbook object from the workbook name and the workgroup it belongs to.
     Args:
-        workgroup_name: the name of the workgroup that the workbook belongs to
+        workgroup_name: the workgroup that the workbook belongs to, or its name
         workbook_name: the name of the workbook that we are looking for
 
     Returns:
@@ -72,7 +74,7 @@ def get_workbook_from_group_book_name_combination(
         db.session.query(models.WorkBook)
         .filter(models.WorkBook.name == workbook_name)
         .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup_name)
+        .filter(services.workgroup.matches(workgroup_name))
         .first()
     )
 
@@ -98,12 +100,14 @@ def get_newest_reaction_in_workbooks(
     )
 
 
-def workbooks_from_workgroup(workgroup_name: str) -> List[models.WorkBook]:
+def workbooks_from_workgroup(
+    workgroup_name: "services.workgroup.WorkGroupRef",
+) -> List[models.WorkBook]:
     """
     Get a list of workbooks for a given workgroup, for the current user.
 
     Args:
-        workgroup_name: name of the workgroup
+        workgroup_name: the workgroup, or its name
 
     Returns:
         List of workbooks
@@ -114,7 +118,7 @@ def workbooks_from_workgroup(workgroup_name: str) -> List[models.WorkBook]:
         .join(models.t_Person_WorkBook)
         .join(models.Person)
         .join(models.User)
-        .filter(models.WorkGroup.name == workgroup_name)
+        .filter(services.workgroup.matches(workgroup_name))
         .filter(models.User.email == current_user.email)
         .all()
     )

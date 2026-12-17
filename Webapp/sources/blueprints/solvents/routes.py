@@ -20,7 +20,7 @@ def solvents() -> Response:
     solvent = sanitise_user_input(
         request.form["solvent"]
     )  # gets the solvent from browser
-    workgroup_name = request.form["workgroup"]
+    workgroup_name = services.workgroup.from_request(request.form)
     workbook_name = request.form["workbook"]
     workbook = services.workbook.get_workbook_from_group_book_name_combination(
         workgroup_name, workbook_name

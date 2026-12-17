@@ -16,9 +16,9 @@ class NewRequest:
         self.requestor = services.person.from_current_user_email()
         self.data_format = request.json["exportFormat"]
         self.invalid_workbooks = None
-        self.workgroup = services.workgroup.from_name(request.json["workgroup"])
+        self.workgroup = services.workgroup.from_request(request.json)
         self.workbook = services.workbook.get_workbook_from_group_book_name_combination(
-            self.workgroup.name, request.json["workbook"]
+            self.workgroup, request.json["workbook"]
         )
         # if the user has customised the list of reactions to export use that else export all in workbook.
         self.reaction_list = self._get_reaction_list()
@@ -55,11 +55,7 @@ class NewRequest:
     def _get_workbooks(self):
         """Adds each workbook we are exporting data from to the self.workbooks set."""
         for reaction in self.reaction_list:
-            self.workbooks.add(
-                services.workbook.get_workbook_from_group_book_name_combination(
-                    reaction.workbook.WorkGroup.name, reaction.workbook.name
-                )
-            )
+            self.workbooks.add(reaction.workbook)
 
     def _user_in_workbook_or_pi(self, workbook: models.workbook) -> bool:
         """Returns True if the user is either in the workbook or is the PI of the workgroup."""

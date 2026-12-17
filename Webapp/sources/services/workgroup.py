@@ -1,5 +1,5 @@
 import re
-from typing import List, Optional, Union
+from typing import Any, List, Mapping, Optional, Union
 
 from flask import abort
 from sources import models, services
@@ -49,11 +49,35 @@ WorkGroupRef = Union[str, models.WorkGroup]
 """A workgroup, or its name. Names are being replaced by workgroups (AB#258466)."""
 
 
-def _matches(workgroup: WorkGroupRef):
+def matches(workgroup: WorkGroupRef):
     """The filter that selects the given workgroup, by id when it is one, else by name."""
     if isinstance(workgroup, models.WorkGroup):
         return models.WorkGroup.id == workgroup.id
     return models.WorkGroup.name == workgroup
+
+
+def from_request(data: Mapping[str, Any]) -> Optional[models.WorkGroup]:
+    """
+    The workgroup that request data (request.form, request.args or request.json)
+    names: by its workgroup_id, or else (until AB#258466 is done) by the name in
+    its workgroup field.
+
+    Args:
+        data: the request data
+
+    Returns:
+        The workgroup, or None if the data names none or no workgroup matches.
+    """
+    if data is None:
+        return None
+    workgroup_id = data.get("workgroup_id")
+    if workgroup_id not in (None, ""):
+        try:
+            return from_id(int(workgroup_id))
+        except (TypeError, ValueError):
+            return None
+    name = data.get("workgroup")
+    return from_name(name) if name not in (None, "") else None
 
 
 def get_workgroup_pi(workgroup_name: WorkGroupRef) -> List[models.User]:
@@ -71,7 +95,7 @@ def get_workgroup_pi(workgroup_name: WorkGroupRef) -> List[models.User]:
         .join(models.Person)
         .join(models.t_Person_WorkGroup)
         .join(models.WorkGroup)
-        .filter(_matches(workgroup_name))
+        .filter(matches(workgroup_name))
         .all()
     )
 
@@ -91,7 +115,7 @@ def get_workgroup_sr(workgroup_name: WorkGroupRef) -> List[models.User]:
         .join(models.Person)
         .join(models.t_Person_WorkGroup_2)
         .join(models.WorkGroup)
-        .filter(_matches(workgroup_name))
+        .filter(matches(workgroup_name))
         .all()
     )
 
@@ -111,7 +135,7 @@ def get_workgroup_sm(workgroup_name: WorkGroupRef) -> List[models.User]:
         .join(models.Person)
         .join(models.t_Person_WorkGroup_3)
         .join(models.WorkGroup)
-        .filter(_matches(workgroup_name))
+        .filter(matches(workgroup_name))
         .all()
     )
 
