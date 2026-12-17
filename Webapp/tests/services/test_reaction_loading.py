@@ -50,7 +50,7 @@ def test_delete_reaction(client: FlaskClient, app: Flask):
     with app.app_context():
         reaction = services.reaction.get_from_reaction_id_and_workbook_id("TW1-001", 1)
         response = client.get(
-            f"delete_reaction/{reaction.reaction_id}/{reaction.workbook.WorkGroup.name}/{reaction.workbook.name}"
+            f"delete_reaction/{reaction.reaction_id}/{reaction.workbook.WorkGroup.id}/{reaction.workbook.name}"
         )
         assert response.status_code == 302
         assert reaction.status == "inactive"
