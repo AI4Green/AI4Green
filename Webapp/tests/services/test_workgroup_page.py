@@ -135,3 +135,63 @@ def test_join_requests_go_to_the_workgroup_with_the_id(
     response = client.get("/join_workgroup/999999", follow_redirects=True)
     assert b"This Workgroup does not exist." in response.data
     assert client.get("/join_workgroup/Group To Join").status_code == 404
+
+
+# --- workbooks (AB#258665) ----------------------------------------------------
+
+
+def _test_workbook_id(app: Flask) -> int:
+    with app.app_context():
+        return (
+            db.session.query(models.WorkBook).filter_by(name="Test-Workbook").one().id
+        )
+
+
+def test_workbooks_are_managed_and_created_by_workgroup_id(
+    app: Flask, client: FlaskClient
+):
+    workgroup_id = _test_workgroup_id(app)
+    workbook_id = _test_workbook_id(app)
+    login(client)
+    page = client.get(f"/manage_workbook/{workgroup_id}")
+    assert page.status_code == 200
+    assert f'id="current_workgroup_id" value="{workgroup_id}"' in page.data.decode()
+    assert (
+        client.get(f"/manage_workbook/{workgroup_id}/no/{workbook_id}").status_code
+        == 200
+    )
+    assert client.get(f"/create_workbook/{workgroup_id}").status_code == 200
+    assert client.get(f"/join_workbook/{workgroup_id}").status_code == 200
+    for old_url in (
+        "/manage_workbook/Test-Workgroup",
+        "/create_workbook/Test-Workgroup",
+        "/join_workbook/Test-Workgroup",
+    ):
+        assert client.get(old_url).status_code == 404, old_url
+    # notifications still name the workgroup and workbook, and lead to id URLs
+    response = client.get(
+        "/manage_workbook/go_to_workbook/Test-Workbook/Test-Workgroup"
+    )
+    assert response.location == f"/manage_workbook/{workgroup_id}/yes/{workbook_id}"
+
+
+def test_a_workbook_is_managed_only_through_its_own_workgroup(
+    app: Flask, client: FlaskClient
+):
+    """A PI of one workgroup can't reach another workgroup's workbook by its id."""
+    workbook_id = _test_workbook_id(app)
+    with app.app_context():
+        person = db.session.query(models.Person).first()
+        mine_too = add_workgroup("Second Group", principal_investigator=[person]).id
+    login(client)
+    assert (
+        client.get(f"/manage_workbook/{mine_too}/no/{workbook_id}").status_code == 404
+    )
+    response = client.get(
+        f"/manage_workbook/{mine_too}/{workbook_id}/test_user@test.com/remove"
+    )
+    assert response.status_code == 404
+    response = client.get(
+        f"/manage_workbook_request/{mine_too}/{workbook_id}/test_user@test.com/deny"
+    )
+    assert response.status_code == 404

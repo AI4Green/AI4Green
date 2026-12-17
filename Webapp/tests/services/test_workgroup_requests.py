@@ -258,8 +258,10 @@ def _pending_workgroup_with_workbook(app: Flask) -> Dict[str, Any]:
 
 def test_pending_workgroups_block_new_workbooks(app: Flask):
     data = _pending_workgroup_with_workbook(app)
+    with app.app_context():
+        workgroup_id = services.workgroup.from_name(data["workgroup"]).id
     response = data["client"].post(
-        f"/create_workbook/{data['workgroup']}",
+        f"/create_workbook/{workgroup_id}",
         data={"workbook": "Blocked Book", "abbreviation": "BLK", "submit": True},
     )
     assert response.status_code == 302

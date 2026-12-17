@@ -86,8 +86,10 @@ def _workspace(app: Flask, member: bool) -> Dict[str, Any]:
 
 
 def _create_workbook(client: FlaskClient, workgroup: str, name: str):
+    with client.application.app_context():
+        workgroup_id = services.workgroup.from_name(workgroup).id
     return client.post(
-        f"/create_workbook/{workgroup}",
+        f"/create_workbook/{workgroup_id}",
         data={"workbook": name, "abbreviation": "NEW", "submit": True},
     )
 
