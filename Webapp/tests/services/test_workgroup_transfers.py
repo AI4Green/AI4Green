@@ -3,10 +3,13 @@ Tests for moving a workgroup between institutions (AB#258409): who can start,
 approve and deny a transfer, what completing one does, and when one is refused.
 """
 
+import logging
 from typing import Any, Dict, List, Optional
 
+import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from pytest_mock import MockFixture
 
 from sources import models, services
 from sources.extensions import db
@@ -24,6 +27,9 @@ from tests.services.test_institutions_api import (  # noqa: F401 (autouse fixtur
 )
 
 TRANSFERS = "/api/workgroup-transfers"
+
+# the real sender, before the autouse audit_messages fixture replaces it
+_SEND_AUDIT_MESSAGE = services.institution_history.send_message
 
 
 # --- helpers ------------------------------------------------------------------
@@ -257,6 +263,46 @@ def test_pending_export_and_approval_requests_are_cancelled(app: Flask):
         types = _notification_types(requester_name)
         assert "Data Export Request Cancelled" in types
         assert "Reaction Approval Request Cancelled" in types
+
+
+def test_a_transfer_still_happens_when_the_audit_queue_is_down(
+    app: Flask, mocker: MockFixture, caplog: pytest.LogCaptureFixture
+):
+    """Changes are saved before audit messages are sent, and a failed send is
+    logged without failing the request."""
+    target = _institution(app)
+    workgroup = _workgroup(app)
+    mocker.patch.object(
+        services.institution_history, "send_message", _SEND_AUDIT_MESSAGE
+    )
+    service = mocker.MagicMock()
+    service.list_queues.side_effect = ConnectionError("queue unreachable")
+    mocker.patch(
+        "sources.services.message_queue.producers.QueueServiceClient"
+    ).from_connection_string.return_value = service
+    mocker.patch.dict(
+        app.config,
+        {
+            "MESSAGE_QUEUE_PRODUCER": services.message_queue.producers.AzureQueueProducer(
+                "connection string"
+            )
+        },
+    )
+
+    with caplog.at_level(logging.ERROR):
+        started = _start(workgroup["pi"], workgroup["id"], target["id"])
+        assert started.status_code == 201, started.json
+        transfer_id = started.json["id"]
+        assert _approve(target["admin"], transfer_id).status_code == 200
+        completed = _approve(target["site_admin"], transfer_id)
+        assert completed.status_code == 200, completed.json
+        assert completed.json["status"] == "COMPLETED"
+
+    with app.app_context():
+        assert _institution_of(workgroup["id"]) == target["id"]
+    assert "Could not send a message to the 'institution-history' queue" in (
+        caplog.text
+    )
 
 
 def test_someone_who_is_every_party_moves_it_at_once(app: Flask):
