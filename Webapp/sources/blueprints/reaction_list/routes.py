@@ -68,7 +68,8 @@ def delete_reaction(reaction_id: str, workgroup: str, workbook: str) -> Response
     return redirect(
         url_for(
             "workgroup.workgroup",
-            workgroup_selected=workgroup,
+            # the reaction's workgroup, as this route still names it (AB#258466)
+            workgroup_id=reaction.workbook.WorkGroup.id,
             workbook_selected=workbook,
         )
     )

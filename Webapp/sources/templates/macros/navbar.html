@@ -68,7 +68,7 @@
                         <div class="dropdown-menu" aria-labelledby="workgroup-dropdown">
                             {% for workgroup in workgroups %}
                                 <a class="dropdown-item"
-                                   href="{{ url_for('workgroup.workgroup', workgroup_selected=workgroup) }}">{{ workgroup }}</a>
+                                   href="{{ url_for('workgroup.workgroup', workgroup_id=workgroup.id) }}">{{ workgroup.name }}</a>
                             {% endfor %}
                         </div>
                     </li>

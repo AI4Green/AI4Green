@@ -58,9 +58,7 @@ def create_workbook(workgroup: str) -> Response:
     )
     if refusal:
         flash(refusal)
-        return redirect(
-            url_for("workgroup.workgroup", workgroup_selected=workgroup_name)
-        )
+        return redirect(url_for("workgroup.workgroup", workgroup_id=workgroup.id))
     # on valid submit
     if request.method == "POST" and form.validate_on_submit():
         # validates against special characters in workbook name
