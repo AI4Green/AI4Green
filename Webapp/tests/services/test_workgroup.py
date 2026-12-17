@@ -1,3 +1,4 @@
+import pytest
 import pytest_mock
 from flask import Flask
 from flask.testing import FlaskClient
@@ -71,3 +72,68 @@ def test_change_workgroup_name_failure_duplicate(app: Flask, client: FlaskClient
     with app.app_context():
         db.session.delete(duplicate_workgroup)
         db.session.commit()
+
+
+# --- finding workgroups by id (AB#258466) -------------------------------------
+
+
+def test_get_or_404(app):
+    from werkzeug.exceptions import NotFound
+    from sources import services
+
+    with app.app_context():
+        workgroup = services.workgroup.from_name("Test-Workgroup")
+        assert services.workgroup.get_or_404(workgroup.id) is workgroup
+        with pytest.raises(NotFound):
+            services.workgroup.get_or_404(999999)
+
+
+def test_roles_are_found_by_workgroup_or_name(app):
+    """The role lookups accept a workgroup as well as its name, and agree."""
+    from sources import models, services
+    from sources.extensions import db
+
+    with app.app_context():
+        workgroup = services.workgroup.from_name("Test-Workgroup")
+        user = db.session.query(models.User).filter_by(username="test_username").one()
+        assert services.workgroup.get_workgroup_pi(workgroup) == (
+            services.workgroup.get_workgroup_pi("Test-Workgroup")
+        )
+        assert services.workgroup.get_user_type(workgroup, user) == (
+            "principal_investigator"
+        )
+
+
+def test_the_users_workgroups_and_membership_by_workgroup(
+    app: Flask, client: FlaskClient
+):
+    """get_user_workgroups lists each of the user's workgroups once, by name, and
+    membership can be checked with the workgroup itself."""
+    from sources import models
+    from sources.auxiliary import (
+        get_user_workgroups,
+        get_workgroups,
+        security_member_workgroup,
+    )
+
+    with app.app_context(), client:
+        login(client)
+        client.get("/home")
+        person = db.session.query(models.Person).first()
+        other_pi = (
+            db.session.query(models.Person)
+            .join(models.User)
+            .filter(models.User.username == "not_verified")
+            .one()
+        )
+        # the user is both PI and standard member of B, and not in C
+        add_workgroup("B-Group", standard_member=[person])
+        not_mine = add_workgroup("C-Group", principal_investigator=[other_pi])
+
+        names = [workgroup.name for workgroup in get_user_workgroups()]
+        assert names == sorted(names)
+        assert names.count("B-Group") == 1
+        assert "C-Group" not in names
+        assert get_workgroups() == names
+        assert security_member_workgroup(services.workgroup.from_name("B-Group"))
+        assert not security_member_workgroup(not_mine)
