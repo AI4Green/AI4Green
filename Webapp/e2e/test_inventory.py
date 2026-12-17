@@ -12,6 +12,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
+from e2e.pages.base_page import BasePage
 from e2e.pages.inventory_page import InventoryPage
 from e2e.pages.locations_page import LocationsPage
 from e2e.seed_data import (
@@ -29,7 +30,7 @@ from playwright.sync_api import Page, expect
 
 def test_inventory_opens_from_workgroup_page(logged_in_page: Page) -> None:
     """The Inventory button on the workgroup page opens the React inventory."""
-    logged_in_page.goto(f"/workgroup/{INVENTORY_WORKGROUP}")
+    logged_in_page.goto(BasePage(logged_in_page).workgroup_path(INVENTORY_WORKGROUP))
     logged_in_page.get_by_role("link", name="Inventory", exact=True).click()
 
     inventory = InventoryPage(logged_in_page)

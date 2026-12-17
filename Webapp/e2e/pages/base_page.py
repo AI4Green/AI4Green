@@ -48,3 +48,23 @@ class BasePage:
         """Open the user menu in the navbar and click Logout."""
         self.page.locator("#user-dropdown").click()
         self.page.get_by_role("link", name="Logout").click()
+
+    def workgroup_path(self, workgroup: str) -> str:
+        """
+        The path of a workgroup's page, which is found by the workgroup's id.
+
+        Reads it from the navbar's Workgroup menu on the home page, so the
+        logged-in user must belong to the workgroup.
+
+        Args:
+            workgroup: Name of the workgroup.
+
+        Returns:
+            The path, e.g. "/workgroup/3".
+        """
+        self.page.goto("/home")
+        # the menu is closed, so find the link by its text rather than its role
+        link = self.page.locator("[aria-labelledby=workgroup-dropdown]").get_by_text(
+            workgroup, exact=True
+        )
+        return link.get_attribute("href")

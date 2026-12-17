@@ -7,7 +7,7 @@ from playwright.sync_api import Locator
 
 
 class ReactionListPage(BasePage):
-    """The workgroup page at /workgroup/<workgroup>/<workbook>, with the workbook's reaction cards."""
+    """The workgroup page at /workgroup/<workgroup id>/<workbook>, with the workbook's reaction cards."""
 
     def goto(self, workgroup: str, workbook: str) -> None:
         """
@@ -17,7 +17,7 @@ class ReactionListPage(BasePage):
             workgroup: Name of the workgroup.
             workbook: Name of the workbook whose reactions to list.
         """
-        self.page.goto(f"/workgroup/{quote(workgroup)}/{quote(workbook)}")
+        self.page.goto(f"{self.workgroup_path(workgroup)}/{quote(workbook)}")
         # The reaction list is fetched after the page loads, and brings a second
         # copy of the "New Reaction" modal. Until it arrives, a name typed into
         # the modal is read from the wrong copy, so wait for the list's hidden
