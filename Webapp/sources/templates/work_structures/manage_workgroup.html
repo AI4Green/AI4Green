@@ -17,6 +17,11 @@
             <!-- Add an icon for editing (using FontAwesome for the pencil icon) -->
             <i title="Rename" class="fas fa-edit" id="edit-icon" style="cursor:pointer;" onclick="showNameInput()"></i>
         </p>
+        <p>
+            Institution: {{ institution_name }}
+            <a href="/spa/workgroups/{{ workgroup_id }}/transfer" id="transfer-workgroup"
+               class="btn btn-outline-secondary btn-sm ml-2">Move to another institution</a>
+        </p>
 
         <!-- Hidden input field and label for new name -->
         <div id="name-input-container" style="display:none;">

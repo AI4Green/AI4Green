@@ -27,3 +27,10 @@ export const INSTITUTION_PERMISSIONS = {
   ManageMembers: "ManageMembers",
   ApproveWorkgroups: "ApproveWorkgroups",
 };
+
+// A workgroup transfer's status (models.TransferStatus values)
+export const TRANSFER_STATUS = {
+  Pending: "PENDING",
+  Completed: "COMPLETED",
+  Denied: "DENIED",
+};

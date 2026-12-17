@@ -1,6 +1,7 @@
 """
 Audit log messages for institutions: requests and decisions, edits, archiving,
-and changes to who belongs to an institution and in what role.
+changes to who belongs to an institution and in what role, and workgroups
+moving between institutions.
 
 Sent to the "institution-history" queue. The audit_log_saver worker saves the
 queues listed in its QUEUE_NAMES setting, so add this queue there.
@@ -23,7 +24,8 @@ class InstitutionAccessMessage(MessageSerdeMixin):
     One institution event, for the institution-history topic.
 
     full_name and email identify who acted. member_email identifies the person
-    whose membership changed, when that is someone else.
+    whose membership changed, when that is someone else. workgroup and
+    workgroup_name identify the workgroup an event is about, if any.
     """
 
     full_name: str
@@ -35,6 +37,8 @@ class InstitutionAccessMessage(MessageSerdeMixin):
     member_email: Optional[str] = None
     old_role: Optional[str] = None
     new_role: Optional[str] = None
+    workgroup: Optional[int] = None
+    workgroup_name: Optional[str] = None
 
     def serialise(self) -> str:
         """Convert a message into a JSON string.
@@ -74,6 +78,7 @@ def record(
     member: Optional[models.Person] = None,
     old_role: Optional[str] = None,
     new_role: Optional[str] = None,
+    workgroup: Optional[models.WorkGroup] = None,
 ) -> None:
     """
     Builds and sends an InstitutionAccessMessage.
@@ -85,6 +90,7 @@ def record(
         member: The person whose membership changed, if any.
         old_role: Their role before, if it changed.
         new_role: Their role after, if it changed.
+        workgroup: The workgroup the event is about, if any.
     """
     send_message(
         InstitutionAccessMessage(
@@ -97,5 +103,7 @@ def record(
             member_email=member.user.email if member is not None else None,
             old_role=old_role,
             new_role=new_role,
+            workgroup=workgroup.id if workgroup is not None else None,
+            workgroup_name=workgroup.name if workgroup is not None else None,
         )
     )

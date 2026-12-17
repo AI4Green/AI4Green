@@ -60,6 +60,9 @@ class AzureQueueProducer(BaseQueueProducer):
         **NB**: the arguments topic and msg are *required*. The `Optional` type
         annotation is for compatibility with the base class only.
 
+        If the queue can't be reached, the failure and the message are logged
+        rather than raised, so the message can be recovered from the log.
+
         Args:
             topic (Optional[str], optional):
                 The name of the quueue to send the message. Defaults to None.
@@ -76,19 +79,23 @@ class AzureQueueProducer(BaseQueueProducer):
         if msg is None:
             raise ValueError("'msg' is required.")
 
-        client = self.producer.get_queue_client(topic)
-
-        # check if topic exists
-        queues = self.producer.list_queues(name_starts_with=topic)
-        queue_names = [queue["name"] for queue in queues]
-        if topic not in queue_names:
-            # create the queue if it doesn't already exist
-            client.create_queue()
-
+        # Callers save their changes before sending, so a queue that can't be
+        # reached must not fail the request: log the failure and carry on.
         try:
+            client = self.producer.get_queue_client(topic)
+
+            # check if topic exists
+            queues = self.producer.list_queues(name_starts_with=topic)
+            queue_names = [queue["name"] for queue in queues]
+            if topic not in queue_names:
+                # create the queue if it doesn't already exist
+                client.create_queue()
+
             client.send_message(msg)
-        except Exception as e:
+        except Exception:
             # import to avoid context based conflicts
             from flask import current_app
 
-            current_app.logger.error(msg=str(e))
+            current_app.logger.exception(
+                "Could not send a message to the '%s' queue: %s", topic, msg
+            )

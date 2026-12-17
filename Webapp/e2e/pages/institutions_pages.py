@@ -2,7 +2,8 @@
 Page objects for institutions in the React app: the Institutions page, where
 users search for institutions, ask to join one or request a new one, and an
 institution's own page, where its Admins manage members and approve
-workgroups, and the page where Site Admins manage every institution.
+workgroups, the page where Site Admins manage every institution, and a
+workgroup's transfer page, where it is moved to another institution.
 """
 
 from e2e.pages.base_page import BasePage
@@ -142,6 +143,20 @@ class InstitutionPage(BasePage):
         """Follow the link to request a workgroup in this institution."""
         self.page.get_by_role("link", name="Request a workgroup").click()
 
+    @property
+    def transfers(self) -> Locator:
+        """The table of workgroups waiting to move in or out, shown to Admins."""
+        return self.page.get_by_role("table", name="Workgroup transfers")
+
+    def approve_transfer(self, workgroup: str) -> None:
+        """
+        Approve moving a workgroup into or out of the institution.
+
+        Args:
+            workgroup: The workgroup's name.
+        """
+        self.transfers.get_by_role("button", name=f"Approve moving {workgroup}").click()
+
 
 class ManageInstitutionsPage(BasePage):
     """Site Admins manage every institution, at /spa/institutions/manage."""
@@ -174,3 +189,36 @@ class ManageInstitutionsPage(BasePage):
         """
         self.row(name).get_by_role("button", name="Actions").click()
         self.page.get_by_role("menuitem", name=action).click()
+
+
+class WorkgroupTransferPage(BasePage):
+    """Move a workgroup to another institution, at /spa/workgroups/<id>/transfer."""
+
+    def heading(self, workgroup: str) -> Locator:
+        """The page heading."""
+        return self.page.get_by_role("heading", name=f"Move {workgroup}")
+
+    def start(self, institution: str) -> None:
+        """
+        Choose the institution to move to and start the transfer.
+
+        Args:
+            institution: The target institution's name.
+        """
+        self.page.get_by_label("Institution", exact=True).select_option(
+            label=institution
+        )
+        self.page.get_by_role("button", name="Start transfer").click()
+
+    def transfer_to(self, institution: str) -> Locator:
+        """A transfer to an institution, with its status and approvals."""
+        return self.page.get_by_label(f"Transfer to {institution}")
+
+    def approve(self, workgroup: str) -> None:
+        """
+        Approve the pending transfer.
+
+        Args:
+            workgroup: The workgroup's name.
+        """
+        self.page.get_by_role("button", name=f"Approve moving {workgroup}").click()

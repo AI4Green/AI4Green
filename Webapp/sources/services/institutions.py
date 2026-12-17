@@ -937,8 +937,8 @@ def archive_institution(institution: models.Institution, actor: models.Person) -
 def delete_institution(institution: models.Institution, actor: models.Person) -> None:
     """
     A Site Admin deletes an institution that holds nothing: no workgroups, no
-    templates, no COSHH forms and no members besides its creator. Anything
-    else must be archived instead.
+    templates, no COSHH forms, no export, approval or transfer records and no
+    members besides its creator. Anything else must be archived instead.
 
     Args:
         institution: The institution; not the Default Institution.
@@ -954,6 +954,20 @@ def delete_institution(institution: models.Institution, actor: models.Person) ->
             (models.WorkGroupRequest, models.WorkGroupRequest.institution),
             (models.Template, models.Template.institution_id),
             (models.TemplateInstance, models.TemplateInstance.institution_id),
+            # records that keep the institution they were made in
+            (models.DataExportRequest, models.DataExportRequest.institution),
+            (
+                models.ReactionApprovalRequest,
+                models.ReactionApprovalRequest.institution,
+            ),
+            (
+                models.WorkGroupTransferRequest,
+                models.WorkGroupTransferRequest.from_institution_id,
+            ),
+            (
+                models.WorkGroupTransferRequest,
+                models.WorkGroupTransferRequest.to_institution_id,
+            ),
         )
     )
     other_members = [
