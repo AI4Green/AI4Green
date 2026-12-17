@@ -13,21 +13,17 @@ from sources.services import workgroup as wg
 from . import audit_log_bp
 
 
-@audit_log_bp.route("/audit_log/<workgroup>/download", methods=["GET"])
+@audit_log_bp.route("/audit_log/<int:workgroup_id>/download", methods=["GET"])
 @login_required
 @principal_investigator_required
-def download_audit_logs(workgroup: str):
+def download_audit_logs(workgroup_id: int):
     # get arguments form GET parameters
     topic = request.args.get("topic")
     if topic is None:
         return jsonify({"error": "topic is a required field"}), 400
 
-    # records are saved with the workgroup id but this function receives
-    # the name, so get the ID
-    workgroup_id = None
-    workgroup_obj = wg.from_name(workgroup)
-    if workgroup_obj:
-        workgroup_id = workgroup_obj.id
+    # records are saved with the workgroup id
+    wg.get_or_404(workgroup_id)
 
     start_date = request.args.get("start_date")
     # convert to datetime

@@ -175,17 +175,21 @@ def confirm_delete_profile() -> Response:
     )
 
 
-@delete_profile_bp.route("/delete_profile/reassign/<wg_name>", methods=["GET", "POST"])
+@delete_profile_bp.route(
+    "/delete_profile/reassign/<int:workgroup_id>", methods=["GET", "POST"]
+)
 @login_required
 @delete_profile_bp.doc(security="sessionAuth")
-def delete_profile_reassign(wg_name: str) -> Response:
+def delete_profile_reassign(workgroup_id: int) -> Response:
     """
     Redirects the user to the workgroup to reassign their principal investigator role before deleting their profile
 
     Args:
-        wg_name (str): The name of the workgroup the user is reassigning their role in.
+        workgroup_id (int): The id of the workgroup the user is reassigning their role in.
 
     Returns:
         flask.Response: A redirect to the workgroup management page to reassign their principal investigator role
     """
-    return redirect(url_for("manage_workgroup.manage_workgroup", workgroup=wg_name))
+    return redirect(
+        url_for("manage_workgroup.manage_workgroup", workgroup_id=workgroup_id)
+    )

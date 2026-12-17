@@ -3,43 +3,33 @@ from datetime import datetime
 from flask import Response, flash, redirect, url_for
 from flask_login import current_user, login_required
 from sources import models, services
-from sources.auxiliary import get_workgroups, make_objects_inactive, workgroup_dict
+from sources.auxiliary import (
+    make_objects_inactive,
+    security_member_workgroup,
+    workgroup_dict,
+)
 from sources.extensions import db
 
 from . import join_workgroup_bp
 
 
-@join_workgroup_bp.route("/join_workgroup/<workgroup>", methods=["GET", "POST"])
+@join_workgroup_bp.route("/join_workgroup/<int:workgroup_id>", methods=["GET", "POST"])
 @login_required
 @join_workgroup_bp.doc(security="sessionAuth")
-def join_workgroup(workgroup=None) -> Response:
+def join_workgroup(workgroup_id: int) -> Response:
     """
     Sends a notification to the principal investigator of the workgroup to request membership.
     Args:
-        workgroup: The workgroup to join
+        workgroup_id: The id of the workgroup to join
 
     Returns:
         flask.Response: A redirect to the home page with a message indicating whether the request was successful.
 
     """
-    workgroups_dropdown = get_workgroups()
-
-    if workgroup in workgroups_dropdown:
+    wg = services.workgroup.from_id(workgroup_id)
+    if wg is not None and security_member_workgroup(wg):
         flash("You are already a member of this workgroup!")
         return redirect(url_for("main.index"))
-    # find all the PIs for the workgroup
-    pis = (
-        db.session.query(models.Person)
-        .join(models.Person.workgroup_principal_investigator)
-        .filter(models.WorkGroup.name == workgroup)
-        .all()
-    )
-
-    wg = (
-        db.session.query(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup)
-        .first()
-    )
 
     # find person
     person = (
@@ -52,6 +42,9 @@ def join_workgroup(workgroup=None) -> Response:
     if wg is None:
         flash("This Workgroup does not exist.")
         return redirect(url_for("main.index"))
+    workgroup = wg.name
+    # find all the PIs for the workgroup
+    pis = wg.principal_investigator
     refusal = services.workgroup_requests.join_refusal(person, wg)
     if refusal:
         flash(refusal)

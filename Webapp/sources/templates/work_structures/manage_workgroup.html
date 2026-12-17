@@ -304,6 +304,7 @@
             </div>
 
             <input type="hidden" id="current_workgroup" value="{{ current_workgroup }}">
+            <input type="hidden" id="current_workgroup_id" value="{{ workgroup_id }}">
 
             <!--ADD USER BY EMAIL MODAL-->
             <div class="modal fade" id="add-user-modal" tabindex="-1" role="dialog"
@@ -335,7 +336,7 @@
                                         Principal Investigator
                                         <input value="pi" type="radio" class="radio-input" name="user_type">
                                     </label>
-                                    <input hidden id="workgroup" value="{{ current_workgroup }}" name="workgroup">
+                                    <input hidden id="workgroup" value="{{ workgroup_id }}" name="workgroup_id">
                                 </form>
                                 <div style="padding-left: 5px; color: red" id="error-warning-new-reaction"></div>
                             </div>
@@ -398,7 +399,7 @@
                     </div>
 
                     <div class="card-body">
-                        <form id="audit-logs-form" action="{{ url_for('audit_log.download_audit_logs', workgroup=current_workgroup) }}">
+                        <form id="audit-logs-form" action="{{ url_for('audit_log.download_audit_logs', workgroup_id=workgroup_id) }}">
 
                             <div class="mb-4">
                                 <label class="form-label mb-2" style="font-weight: 600;">Topic:</label><br>

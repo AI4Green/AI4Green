@@ -5,7 +5,7 @@ import jwt
 from flask import current_app, render_template
 from flask_login import current_user
 from sources import models, services
-from sources.extensions import mail
+from sources.extensions import db, mail
 
 
 def send_reaction_approval_request(
@@ -334,23 +334,39 @@ def verify_data_export_token(
 
 def verify_qr_code_for_add_user_token(
     token: str,
-) -> Optional[str]:
+) -> Optional[models.WorkGroup]:
     """
     Verify token link is valid and return workgroup to add user to.
+
+    Tokens made before workgroups were found by id (AB#258466) hold the
+    workgroup's name, and last a year. Such a token still works while exactly
+    one workgroup has that name.
 
     Args:
         token: Token to verify.
 
     Returns:
-        models.Workgroup, workgroup to add user to
+        The workgroup to add the user to, or None if the token is invalid,
+        expired or no longer identifies one workgroup.
     """
     decoded_token = decode_token(token)
+    if not decoded_token:
+        return None
 
-    if decoded_token:
-        workgroup_name = decoded_token.get("workgroup")
-        return workgroup_name
+    workgroup_id = decoded_token.get("workgroup_id")
+    if workgroup_id is not None:
+        return services.workgroup.from_id(workgroup_id)
 
-    return None
+    workgroup_name = decoded_token.get("workgroup")
+    if workgroup_name is None:
+        return None
+    named = (
+        db.session.query(models.WorkGroup)
+        .filter(models.WorkGroup.name == workgroup_name)
+        .limit(2)
+        .all()
+    )
+    return named[0] if len(named) == 1 else None
 
 
 def decode_token(token: str) -> Dict:
