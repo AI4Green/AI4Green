@@ -61,59 +61,41 @@ def get_data(field: str, request_data: Optional[Dict] = None) -> List[str]:
 # Compound hazards
 
 
+def get_user_workgroups() -> List[models.WorkGroup]:
+    """
+    Get the workgroups the current user belongs to, in any role, sorted by name.
+
+    Returns:
+        A list of WorkGroups.
+    """
+    if not current_user or not current_user.is_authenticated:
+        return []
+    person = current_user.Person
+    workgroups = {
+        workgroup.id: workgroup
+        for workgroup in person.workgroup_principal_investigator.all()
+        + person.workgroup_senior_researcher.all()
+        + person.workgroup_standard_member.all()
+    }
+    return sorted(workgroups.values(), key=lambda workgroup: workgroup.name)
+
+
 def get_workgroups() -> List[str]:
     """
     Get a list of workgroup names for the current user.
 
-    We have to check every Person Workgroup table to see if they are attached.
-
     Returns:
         A list of Workgroup names.
     """
-    if not current_user or not current_user.is_authenticated:
-        return []
-    workgroups = []
-    pi = (
-        db.session.query(models.WorkGroup.name)
-        .join(models.t_Person_WorkGroup)
-        .join(models.Person)
-        .join(models.User)
-        .filter(models.User.email == current_user.email)
-        .all()
-    )
-    workgroups.extend(pi)
-
-    sr = (
-        db.session.query(models.WorkGroup.name)
-        .join(models.t_Person_WorkGroup_2)
-        .join(models.Person)
-        .join(models.User)
-        .filter(models.User.email == current_user.email)
-        .all()
-    )
-    workgroups.extend(sr)
-
-    sm = (
-        db.session.query(models.WorkGroup.name)
-        .join(models.t_Person_WorkGroup_3)
-        .join(models.Person)
-        .join(models.User)
-        .filter(models.User.email == current_user.email)
-        .all()
-    )
-    workgroups.extend(sm)
-
-    if workgroups:
-        workgroups = sorted(workgroups)
-    return [i.name for i in workgroups]
+    return [workgroup.name for workgroup in get_user_workgroups()]
 
 
-def get_workbooks(workgroup: str) -> List[str]:
+def get_workbooks(workgroup: Union[str, models.WorkGroup]) -> List[str]:
     """
     Get a list of workbooks for a given workgroup, for the current user.
 
     Args:
-        workgroup: name of the workgroup
+        workgroup: the workgroup, or its name
 
     Returns:
         List of workbook names
@@ -124,7 +106,11 @@ def get_workbooks(workgroup: str) -> List[str]:
         .join(models.t_Person_WorkBook)
         .join(models.Person)
         .join(models.User)
-        .filter(models.WorkGroup.name == workgroup)
+        .filter(
+            models.WorkGroup.id == workgroup.id
+            if isinstance(workgroup, models.WorkGroup)
+            else models.WorkGroup.name == workgroup
+        )
         .filter(models.User.email == current_user.email)
         .all()
     )
@@ -214,18 +200,21 @@ def security_member_workgroup_workbook(workgroup_name: str, workbook_name: str) 
     return workgroup_name in workgroups and workbook_name in workbooks
 
 
-def security_member_workgroup(workgroup_name: str) -> bool:
+def security_member_workgroup(workgroup_name: Union[str, models.WorkGroup]) -> bool:
     """
     Checks if the current user is a member of a given workgroup.
 
     Args:
-        workgroup_name: Name of the workgroup to check.
+        workgroup_name: The workgroup to check, or its name.
 
     Returns:
         True if the user meets the criteria.
     """
-    workgroups = get_workgroups()
-    return workgroup_name in workgroups
+    if isinstance(workgroup_name, models.WorkGroup):
+        return workgroup_name.id in {
+            workgroup.id for workgroup in get_user_workgroups()
+        }
+    return workgroup_name in get_workgroups()
 
 
 def security_pi_workgroup(workgroup_name: str) -> bool:

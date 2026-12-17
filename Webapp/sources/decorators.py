@@ -5,7 +5,8 @@ from apiflask import abort
 from flask import Response, flash, redirect, request, url_for
 from flask_login import current_user
 from sources import models, services
-from sources.auxiliary import get_workbooks, get_workgroups
+from sources.auxiliary import get_workbooks, security_member_workgroup
+from werkzeug.exceptions import NotFound
 
 
 def _get_from_request(
@@ -27,6 +28,33 @@ def _get_from_request(
         return request.form.get(search_str)
     else:
         return input_value
+
+
+def _workgroup_id_from(kwargs: dict) -> Optional[models.WorkGroup]:
+    """
+    The workgroup named by a workgroup_id URL variable, or a workgroup_id in
+    request.args or request.form. Aborts with 404 if the id isn't a workgroup.
+
+    Args:
+        kwargs: the decorated view's URL variables
+
+    Returns:
+        The workgroup, or None if no workgroup_id was given; callers then fall
+        back to the workgroup's name (until AB#258466 replaces names everywhere).
+    """
+    workgroup_id = _get_from_request(kwargs.get("workgroup_id"), "workgroup_id")
+    if workgroup_id is None:
+        return None
+    try:
+        workgroup_id = int(workgroup_id)
+    except (TypeError, ValueError):
+        raise NotFound()
+    return services.workgroup.get_or_404(workgroup_id)
+
+
+def _deny() -> Response:
+    flash("You do not have permission to view this page")
+    return redirect(url_for("main.index"))
 
 
 def _is_demo() -> bool:
@@ -51,8 +79,9 @@ def principal_investigator_required(
         Decorates function f to check whether user is a Principal Investigator in the workgroup,
         and redirects to homepage if they are not.
 
-        The workgroup to search is passed either through a URL variable (eg: url/<workgroup>/...) or extracted from a
-        request using the _get_from_request function.
+        The workgroup is given by its id, as a workgroup_id URL variable or in the
+        request's args or form, or (until AB#258466 is done) by its name, as a
+        workgroup URL variable or in the request's args or form.
 
         NOTE: redirect may fail if f returns json to front end
 
@@ -62,14 +91,16 @@ def principal_investigator_required(
 
     @wraps(f)
     def decorated_function(*args: Any, **kwargs: Any):
-        workgroup = _get_from_request(kwargs.get("workgroup"), "workgroup")
+        workgroup = _workgroup_id_from(kwargs)
+        if workgroup is None:
+            workgroup = kwargs["workgroup"] = _get_from_request(
+                kwargs.get("workgroup"), "workgroup"
+            )
         if (
             services.workgroup.get_user_type(workgroup, current_user)
             != "principal_investigator"
         ):
-            flash("You do not have permission to view this page")
-            return redirect(url_for("main.index"))
-        kwargs["workgroup"] = workgroup
+            return _deny()
         return f(*args, **kwargs)
 
     return decorated_function
@@ -82,8 +113,9 @@ def principal_investigator_or_senior_researcher_required(
     Decorates function f to check whether user is a Principal Investigator or Senior Researcher in the workgroup,
     and redirects to homepage if they are not.
 
-    The workgroup to search is passed either through a URL variable (eg: url/<workgroup>/...) or extracted from a
-    request using the _get_from_request function.
+    The workgroup is given by its id, as a workgroup_id URL variable or in the
+    request's args or form, or (until AB#258466 is done) by its name, as a
+    workgroup URL variable or in the request's args or form.
 
     NOTE: redirect may fail if f returns json to front end
 
@@ -93,14 +125,16 @@ def principal_investigator_or_senior_researcher_required(
 
     @wraps(f)
     def decorated_function(*args: Any, **kwargs: Any):
-        workgroup = _get_from_request(kwargs.get("workgroup"), "workgroup")
+        workgroup = _workgroup_id_from(kwargs)
+        if workgroup is None:
+            workgroup = kwargs["workgroup"] = _get_from_request(
+                kwargs.get("workgroup"), "workgroup"
+            )
         if services.workgroup.get_user_type(workgroup, current_user) not in [
             "principal_investigator",
             "senior_researcher",
         ]:
-            flash("You do not have permission to view this page")
-            return redirect(url_for("main.index"))
-        kwargs["workgroup"] = workgroup
+            return _deny()
         return f(*args, **kwargs)
 
     return decorated_function
@@ -111,8 +145,9 @@ def workgroup_member_required(f: Callable[..., Response]) -> Callable[..., Respo
         Decorates function f to check whether user is member of the workgroup, and redirects to homepage if they are
         not.
 
-        The workgroup to search is passed either through a URL variable (eg: url/<workgroup>/...) or extracted from a
-        request using the _get_from_request function.
+        The workgroup is given by its id, as a workgroup_id URL variable or in the
+        request's args or form, or (until AB#258466 is done) by its name, as a
+        workgroup URL variable or in the request's args or form.
 
         NOTE: redirect may fail if f returns json to front end
 
@@ -122,11 +157,13 @@ def workgroup_member_required(f: Callable[..., Response]) -> Callable[..., Respo
 
     @wraps(f)
     def decorated_function(*args: Any, **kwargs: Any):
-        workgroup = _get_from_request(kwargs["workgroup"], "workgroup")
-        if workgroup not in get_workgroups():
-            flash("You do not have permission to view this page")
-            return redirect(url_for("main.index"))
-        kwargs["workgroup"] = workgroup
+        workgroup = _workgroup_id_from(kwargs)
+        if workgroup is None:
+            workgroup = kwargs["workgroup"] = _get_from_request(
+                kwargs.get("workgroup"), "workgroup"
+            )
+        if not security_member_workgroup(workgroup):
+            return _deny()
         return f(*args, **kwargs)
 
     return decorated_function
@@ -137,8 +174,9 @@ def workbook_member_required(f: Callable[..., Response]) -> Callable[..., Respon
         Decorates function f to check whether user is a member of the workbook,
         and redirects to homepage if they are not.
 
-        The workgroup to search is passed either through a URL variable (eg: url/<workgroup>/...) or extracted from a
-        request using the _get_from_request function.
+        The workgroup is given by its id, as a workgroup_id URL variable or in the
+        request's args or form, or (until AB#258466 is done) by its name, as a
+        workgroup URL variable or in the request's args or form.
 
         NOTE: redirect may fail if f returns json to front end
 
@@ -149,12 +187,14 @@ def workbook_member_required(f: Callable[..., Response]) -> Callable[..., Respon
     @wraps(f)
     def decorated_function(*args: Any, **kwargs: Any):
         if not _is_demo():
-            workgroup = _get_from_request(kwargs.get("workgroup"), "workgroup")
+            workgroup = _workgroup_id_from(kwargs)
+            if workgroup is None:
+                workgroup = kwargs["workgroup"] = _get_from_request(
+                    kwargs.get("workgroup"), "workgroup"
+                )
             workbook = _get_from_request(kwargs.get("workbook"), "workbook")
             if workbook not in get_workbooks(workgroup):
-                flash("You do not have permission to view this page")
-                return redirect((url_for("main.index")))
-            kwargs["workgroup"] = workgroup
+                return _deny()
             kwargs["workbook"] = workbook
         return f(*args, **kwargs)
 
