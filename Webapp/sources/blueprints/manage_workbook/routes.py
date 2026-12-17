@@ -1,7 +1,15 @@
 from datetime import datetime
 from typing import Optional as OptionalType
 
-from flask import Response, flash, jsonify, redirect, render_template, url_for
+from flask import (
+    Response,
+    abort,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    url_for,
+)
 from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
 from sources import models, services
@@ -37,12 +45,15 @@ class JoinWorkbookForm(FlaskForm):
 
 
 # Access workbook management page
-@manage_workbook_bp.route("/manage_workbook/<workgroup>", methods=["GET", "POST"])
 @manage_workbook_bp.route(
-    "/manage_workbook/<workgroup>/<has_request>", methods=["GET", "POST"]
+    "/manage_workbook/<int:workgroup_id>", methods=["GET", "POST"]
 )
 @manage_workbook_bp.route(
-    "/manage_workbook/<workgroup>/<has_request>/<workbook>", methods=["GET", "POST"]
+    "/manage_workbook/<int:workgroup_id>/<has_request>", methods=["GET", "POST"]
+)
+@manage_workbook_bp.route(
+    "/manage_workbook/<int:workgroup_id>/<has_request>/<int:workbook>",
+    methods=["GET", "POST"],
 )
 @login_required
 @principal_investigator_or_senior_researcher_required
@@ -51,19 +62,20 @@ class JoinWorkbookForm(FlaskForm):
     description="Requires login and Principal Investigator or Senior Researcher role in the specified workgroup.",
 )
 def manage_workbook(
-    workgroup: str, has_request: str = "no", workbook: OptionalType[str] = None
+    workgroup_id: int, has_request: str = "no", workbook: OptionalType[int] = None
 ) -> Response:
     """
     Renders the manage workbook page
     Args:
-        workgroup: the workgroup the workbook belongs to
+        workgroup_id: the id of the workgroup the workbook belongs to
         has_request: whether the workbook has a request to respond to
         workbook: the workbook being managed
 
     Returns:
         flask.Response: The rendered template for managing the selected workbook.
     """
-    current_workgroup = workgroup
+    wg = services.workgroup.get_or_404(workgroup_id)
+    current_workgroup = wg.name
     workgroups = get_workgroups()
     notification_number = get_notification_number()
 
@@ -75,7 +87,7 @@ def manage_workbook(
     wb1 = (
         db.session.query(models.WorkBook)
         .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == current_workgroup)
+        .filter(models.WorkGroup.id == wg.id)
         .join(models.t_Person_WorkGroup)
         .join(models.Person)
         .join(models.User)
@@ -88,7 +100,7 @@ def manage_workbook(
     wb2 = (
         db.session.query(models.WorkBook)
         .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == current_workgroup)
+        .filter(models.WorkGroup.id == wg.id)
         .join(models.t_Person_WorkGroup_2)
         .join(models.Person)
         .join(models.User)
@@ -107,6 +119,7 @@ def manage_workbook(
                 workgroups=workgroups,
                 workbook=workbook,
                 current_workgroup=current_workgroup,
+                workgroup_id=wg.id,
                 has_request="no",
                 notification_number=notification_number,
             )
@@ -121,11 +134,6 @@ def manage_workbook(
         .filter(models.WorkBook.id == workbook)
         .all()
     )
-    wg = (
-        db.session.query(models.WorkGroup)
-        .filter(models.WorkGroup.name == current_workgroup)
-        .first()
-    )
     pi, sr, sm = get_all_workgroup_members(wg)
     all_members = pi + sr + sm
     other_members = [x for x in all_members if x not in members]
@@ -137,7 +145,7 @@ def manage_workbook(
         .filter(models.User.email == current_user.email)
         .first()
     )
-    wb = db.session.query(models.WorkBook).get(workbook)
+    wb = _workbook_in(wg, workbook)
 
     requests = (
         db.session.query(models.WBStatusRequest)
@@ -152,6 +160,7 @@ def manage_workbook(
         workgroups=workgroups,
         workbook=workbook,
         current_workgroup=current_workgroup,
+        workgroup_id=wg.id,
         has_request=has_request,
         members=members,
         other_members=other_members,
@@ -161,7 +170,8 @@ def manage_workbook(
 
 
 @manage_workbook_bp.route(
-    "/manage_workbook/<workgroup>/<workbook>/<email>/<mode>", methods=["GET", "POST"]
+    "/manage_workbook/<int:workgroup_id>/<int:workbook>/<email>/<mode>",
+    methods=["GET", "POST"],
 )
 @login_required
 @principal_investigator_or_senior_researcher_required
@@ -170,13 +180,13 @@ def manage_workbook(
     description="Requires login and Principal Investigator or Senior Researcher role in the specified workgroup.",
 )
 def add_remove_user_from_workbook(
-    workgroup: str, workbook: str, email: str, mode: str
+    workgroup_id: int, workbook: int, email: str, mode: str
 ) -> Response:
     """
     Add or remove a user from a workbook
 
     Args:
-        workgroup: the workgroup the workbook belongs to
+        workgroup_id: the id of the workgroup the workbook belongs to
         workbook: the workbook to add or remove the user from
         email: the email of the user to add or remove
         mode: whether to add or remove the user
@@ -191,8 +201,8 @@ def add_remove_user_from_workbook(
         .filter(models.User.email == email)
         .first()
     )
-    wb = db.session.query(models.WorkBook).get(workbook)
-    workgroup = db.session.query(models.WorkGroup).filter_by(name=workgroup).first()
+    workgroup = services.workgroup.get_or_404(workgroup_id)
+    wb = _workbook_in(workgroup, workbook)
     if mode == "remove":
         # remove user
         person.workbook_user.remove(wb)
@@ -227,7 +237,7 @@ def add_remove_user_from_workbook(
 
 
 @manage_workbook_bp.route(
-    "/manage_workbook_request/<workgroup>/<workbook>/<email>/<mode>",
+    "/manage_workbook_request/<int:workgroup_id>/<int:workbook>/<email>/<mode>",
     methods=["GET", "POST"],
 )
 @login_required
@@ -237,13 +247,13 @@ def add_remove_user_from_workbook(
     description="Requires login and Principal Investigator or Senior Researcher role in the specified workgroup.",
 )
 def manage_workbook_request(
-    workgroup: str, workbook: str, email: str, mode: str
+    workgroup_id: int, workbook: int, email: str, mode: str
 ) -> Response:
     """
     Manage a request to join a workbook
 
     Args:
-        workgroup: the workgroup the workbook belongs to
+        workgroup_id: the id of the workgroup the workbook belongs to
         workbook: the workbook to accept or deny the request to join
         email: the email of the user requesting to join
         mode: whether to accept or deny the request
@@ -251,7 +261,7 @@ def manage_workbook_request(
     Returns:
         flask.Response: A JSON response with feedback on the action taken
     """
-    wb = db.session.query(models.WorkBook).get(workbook)
+    wb = _workbook_in(services.workgroup.get_or_404(workgroup_id), workbook)
 
     # change request to inactive
     request_objs = (
@@ -292,7 +302,6 @@ def manage_workbook_request(
         return jsonify({"feedback": "This user has not been added to this workbook!"})
     else:
         # add user
-        wb = db.session.query(models.WorkBook).get(workbook)
         person.workbook_user.append(wb)
 
         # notification to requester
@@ -310,15 +319,17 @@ def manage_workbook_request(
         return jsonify({"feedback": "This user has been added to this workbook!"})
 
 
-@manage_workbook_bp.route("/join_workbook/<workgroup>", methods=["GET", "POST"])
+@manage_workbook_bp.route("/join_workbook/<int:workgroup_id>", methods=["GET", "POST"])
 @login_required
 @workgroup_member_required
 @manage_workbook_bp.doc(
     security="sessionAuth",
     description="Requires login and membership in the specified workgroup.",
 )
-def join_workbook(workgroup: str) -> Response:
+def join_workbook(workgroup_id: int) -> Response:
     # TODO - is this function deprecated?
+    wg = services.workgroup.get_or_404(workgroup_id)
+    workgroup = wg.name
     workgroups = get_workgroups()
     notification_number = get_notification_number()
 
@@ -327,10 +338,7 @@ def join_workbook(workgroup: str) -> Response:
 
     # find all the workbooks in the WorkGroup database
     workbooks = (
-        db.session.query(models.WorkBook)
-        .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup)
-        .all()
+        db.session.query(models.WorkBook).filter(models.WorkBook.group == wg.id).all()
     )
     form.workbooks.choices = [x.name for x in workbooks]
 
@@ -342,6 +350,7 @@ def join_workbook(workgroup: str) -> Response:
         wb = (
             db.session.query(models.WorkBook)
             .filter(models.WorkBook.name == workbook)
+            .filter(models.WorkBook.group == wg.id)
             .all()
         )
         email_list = [user.user.email for workbook in wb for user in workbook.users]
@@ -356,24 +365,11 @@ def join_workbook(workgroup: str) -> Response:
             )
 
         # find all the PI/SR for the workgroup
-        pis = (
-            db.session.query(models.Person)
-            .join(models.Person.workgroup_principal_investigator)
-            .filter(models.WorkGroup.name == workgroup)
-            .all()
-        )
-        srs = (
-            db.session.query(models.Person)
-            .join(models.Person.workgroup_senior_researcher)
-            .filter(models.WorkGroup.name == workgroup)
-            .all()
-        )
-        pi_sr = pis + srs
+        pi_sr = list(wg.principal_investigator) + list(wg.senior_researcher)
         wb = (
             db.session.query(models.WorkBook)
             .filter(models.WorkBook.name == workbook)
-            .join(models.WorkGroup)
-            .filter(models.WorkGroup.name == workgroup)
+            .filter(models.WorkBook.group == wg.id)
             .first()
         )
         # find person
@@ -449,6 +445,7 @@ def go_to_workgroup(workbook: str, workgroup: str) -> Response:
     Returns:
         flask.Response: A redirect to the workbook management page
     """
+    # notifications still name the workgroup and workbook (AB#258668)
     wb = (
         db.session.query(models.WorkBook)
         .filter(models.WorkBook.name == workbook)
@@ -456,11 +453,22 @@ def go_to_workgroup(workbook: str, workgroup: str) -> Response:
         .filter(models.WorkGroup.name == workgroup)
         .first()
     )
+    if wb is None:
+        flash("This Workbook does not exist.")
+        return redirect(url_for("main.index"))
     return redirect(
         url_for(
             "manage_workbook.manage_workbook",
             has_request="yes",
             workbook=wb.id,
-            workgroup=workgroup,
+            workgroup_id=wb.group,
         )
     )
+
+
+def _workbook_in(workgroup: models.WorkGroup, workbook_id: int) -> models.WorkBook:
+    """The workbook with the given id, if it belongs to the workgroup; else 404."""
+    wb = db.session.get(models.WorkBook, workbook_id)
+    if wb is None or wb.group != workgroup.id:
+        abort(404)
+    return wb

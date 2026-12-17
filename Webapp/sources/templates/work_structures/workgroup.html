@@ -28,17 +28,17 @@
                     <p><a href="{{ url_for('main.index') }}" id="change-workgroup" class="btn btn-success">Change Workgroup</a></p>
                     <p><a href="/PI_status_request/Standard%20Member/Principal%20Investigator/{{ workgroup_id }}" id="PI-status-request" class="btn btn-primary">Request PI Status</a></p>
                     <p><a href="/PI_status_request/Standard%20Member/Senior%20Researcher/{{ workgroup_id }}" id="SR-status-request" class="btn btn-primary">Request Senior Researcher Status</a></p>
-                    <p><a href="{{ url_for('manage_workbook.join_workbook', workgroup=workgroup_selected) }}" id="join-workbook" class="btn btn-primary">Join Workbook</a></p>
+                    <p><a href="{{ url_for('manage_workbook.join_workbook', workgroup_id=workgroup_id) }}" id="join-workbook" class="btn btn-primary">Join Workbook</a></p>
                 {% elif user_type == 'principal_investigator' %}
                 <p><b>User Type: Principal Investigator</b></p>
                     <p><a href="{{ url_for('main.index') }}" id="change-workgroup" class="btn btn-success">Change Workgroup</a></p>
                     <p><a href="{{ url_for('manage_workgroup.manage_workgroup', workgroup_id=workgroup_id) }}" id="manage-workgroup" class="btn btn-primary">Manage Workgroup</a></p>
-                    <p><a href="{{ url_for('manage_workbook.manage_workbook', workgroup=workgroup_selected) }}" id="manage-workbook" class="btn btn-primary">Manage Workbooks</a></p>
+                    <p><a href="{{ url_for('manage_workbook.manage_workbook', workgroup_id=workgroup_id) }}" id="manage-workbook" class="btn btn-primary">Manage Workbooks</a></p>
                 {% elif user_type == 'senior_researcher' %}
                 <p><b>User Type: Senior Researcher</b></p>
                     <p><a href="{{ url_for('main.index') }}" id="change-workgroup" class="btn btn-success">Change Workgroup</a></p>
                     <p><a href="/PI_status_request/Senior%20Researcher/Principal%20Investigator/{{ workgroup_id }}" id="PI-status-request" class="btn btn-primary">Request PI Status</a></p>
-                    <p><a href="{{ url_for('manage_workbook.manage_workbook', workgroup=workgroup_selected) }}" id="manage-workbook" class="btn btn-primary">Manage Workbooks</a></p>
+                    <p><a href="{{ url_for('manage_workbook.manage_workbook', workgroup_id=workgroup_id) }}" id="manage-workbook" class="btn btn-primary">Manage Workbooks</a></p>
                 {% endif %}
             <p><a href="{{ url_for('spa.serve_spa_files', path='inventory/' ~ workgroup_selected) }}" id="inventory" class="btn btn-primary">Inventory</a></p>
             </div>
@@ -59,7 +59,7 @@
                     </select>
                 {% if workbooks == "no_workbooks" and (user_type == "principal_investigator" or user_type == 'senior_researcher') %}
                     <br><br>
-                    <p><a href="{{ url_for('create_workbook.create_workbook', workgroup=workgroup_selected) }}" id="new-workbook" class="btn btn-primary">+ Create Workbook</a></p>
+                    <p><a href="{{ url_for('create_workbook.create_workbook', workgroup_id=workgroup_id) }}" id="new-workbook" class="btn btn-primary">+ Create Workbook</a></p>
                 {% endif %}
                 <div id="reaction-column" style="display: none;">
                     <br>
