@@ -4,16 +4,18 @@ from e2e.pages.base_page import BasePage
 
 
 class CreateWorkbookPage(BasePage):
-    """The form at /create_workbook/<workgroup>."""
+    """The form at /create_workbook/<workgroup id>."""
 
     def goto(self, workgroup: str) -> None:
         """
         Open the form directly by URL, as a user could without using the UI.
 
         Args:
-            workgroup: Name of the workgroup to create the workbook in.
+            workgroup: Name of the workgroup to create the workbook in. The
+                logged-in user must belong to it.
         """
-        self.page.goto(f"/create_workbook/{workgroup}")
+        workgroup_id = self.workgroup_path(workgroup).rsplit("/", 1)[1]
+        self.page.goto(f"/create_workbook/{workgroup_id}")
 
     def create(self, name: str, abbreviation: str) -> None:
         """
