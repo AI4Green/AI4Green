@@ -24,7 +24,9 @@
             <div class="col-7" id="quick-access-icons">
                 <h2><i class="bi bi-star"></i> Quick Access</h2>
                 <hr class="line-news">
-            {{ icon_panel(workgroups, "workgroup", "Your Workgroups", "bi bi-people-fill") }}
+            {% set workgroup_ids = {} %}
+            {% for workgroup in user_workgroups %}{% set _ = workgroup_ids.update({workgroup.name: workgroup.id}) %}{% endfor %}
+            {{ icon_panel(workgroups, "workgroup", "Your Workgroups", "bi bi-people-fill", workgroup_ids) }}
                 <div id="workbook-icons"></div>
             <div id="reaction-icons"></div>
                 {% if workgroups|length == 0 %}

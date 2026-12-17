@@ -1,5 +1,6 @@
 
-{% macro icon_panel(inputs, type, header_text, bootstrap_icon) -%}
+{#- ids, if given, maps each input to an id, put in the button's data-id -#}
+{% macro icon_panel(inputs, type, header_text, bootstrap_icon, ids=None) -%}
 <div class="container icon-panel mb-3">
     <div class="row">
         <div class="col-12">
@@ -17,7 +18,7 @@
                 </div>
                 {% for input in inputs -%}
                 <div class="col-6 col-md-3 my-2">
-                    <button type="submit" id="{{ input }}" class="btn icon {{type}}" aria-label="{{ input }}" onclick="toggleIcon('{{ input }}', '{{ type }}', this.id)">
+                    <button type="submit" id="{{ input }}" class="btn icon {{type}}" aria-label="{{ input }}"{% if ids %} data-id="{{ ids[input] }}"{% endif %} onclick="toggleIcon('{{ input }}', '{{ type }}', this.id)">
                         <i class="{{ bootstrap_icon }}"></i>
                     </button><br>
                     <p>{{ input }}</p>
