@@ -3,14 +3,20 @@ from unittest.mock import MagicMock
 from flask import Flask
 from flask.testing import FlaskClient
 from pytest_mock import MockerFixture
+from sources import services
 from tests.utils import login
 
 
-def test_download_fails_without_topic(client: FlaskClient):
+def _test_workgroup_id(app: Flask) -> int:
+    with app.app_context():
+        return services.workgroup.from_name("Test-Workgroup").id
+
+
+def test_download_fails_without_topic(app: Flask, client: FlaskClient):
     login(client)
     expected_code = 400
     expected_msg = {"error": "topic is a required field"}
-    response = client.get("/audit_log/Test-Workgroup/download")
+    response = client.get(f"/audit_log/{_test_workgroup_id(app)}/download")
 
     assert response.status_code == expected_code
     assert isinstance(response.json, dict)
@@ -20,13 +26,13 @@ def test_download_fails_without_topic(client: FlaskClient):
 
 def test_download_fails_when_workgroup_non_existent(client: FlaskClient):
     login(client)
-    expected_code = 302
-    response = client.get(
-        "/audit_log/Fake-Test-Workgroup/download",
-        query_string={"topic": "test_topic"},
-    )
-
-    assert response.status_code == expected_code
+    for workgroup in ("999999", "Test-Workgroup"):
+        # an id that isn't a workgroup's, and the old URL that named it
+        response = client.get(
+            f"/audit_log/{workgroup}/download",
+            query_string={"topic": "test_topic"},
+        )
+        assert response.status_code == 404
 
 
 def test_download_sends_a_zip_file(
@@ -56,7 +62,7 @@ def test_download_sends_a_zip_file(
         expected_code = 200
         expected_mime_type = "application/zip"
         response = client.get(
-            "/audit_log/Test-Workgroup/download",
+            f"/audit_log/{_test_workgroup_id(app)}/download",
             query_string={"topic": "reactionedithistory"},
         )
 

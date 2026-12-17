@@ -7,7 +7,6 @@ membership of its institution, and orphaned-workgroup notifications.
 
 from datetime import datetime
 from typing import Any, Dict
-from urllib.parse import quote
 
 import pytest
 from flask import Flask
@@ -264,7 +263,9 @@ def test_pending_workgroups_block_new_workbooks(app: Flask):
         data={"workbook": "Blocked Book", "abbreviation": "BLK", "submit": True},
     )
     assert response.status_code == 302
-    assert response.location.endswith(f"/workgroup/{quote(data['workgroup'])}")
+    with app.app_context():
+        workgroup_id = services.workgroup.from_name(data["workgroup"]).id
+    assert response.location.endswith(f"/workgroup/{workgroup_id}")
     with app.app_context():
         assert (
             db.session.query(models.WorkBook).filter_by(name="Blocked Book").first()
@@ -330,14 +331,16 @@ def test_joining_a_workgroup_needs_membership_of_its_institution(app: Flask):
     institution = _institution(app)
     name = _approved_workgroup(app, institution)
 
+    with app.app_context():
+        workgroup_id = services.workgroup.from_name(name).id
     response = institution["outsider"].get(
-        f"/join_workgroup/{name}", follow_redirects=True
+        f"/join_workgroup/{workgroup_id}", follow_redirects=True
     )
     assert b"before asking to join the Workgroup" in response.data
     with app.app_context():
         assert _join_requests(name) == 0
 
-    institution["member"].get(f"/join_workgroup/{name}")
+    institution["member"].get(f"/join_workgroup/{workgroup_id}")
     with app.app_context():
         assert _join_requests(name) == 1
 

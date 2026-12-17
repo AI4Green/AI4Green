@@ -18,7 +18,9 @@ def test_change_workgroup_name_success(
     new_name = "New-Workgroup"
     mock_pi_access = mocker.patch("sources.decorators.services.workgroup.get_user_type")
     mock_pi_access.return_value = "principal_investigator"
-    response = client.post(f"/change_workgroup_name/{original_name}/{new_name}")
+    with app.app_context():
+        workgroup_id = services.workgroup.from_name(original_name).id
+    response = client.post(f"/change_workgroup_name/{workgroup_id}/{new_name}")
     with app.app_context():
         new_name_wg = services.workgroup.from_name(new_name)
         assert new_name_wg is not None, "Check the workgroup is renamed successfully"
@@ -26,6 +28,7 @@ def test_change_workgroup_name_success(
         assert response.json == {
             "message": "Workgroup name successfully changed",
             "new_name": new_name,
+            "workgroup_id": workgroup_id,
         }, "The success message should match"
         new_name_wg.name = original_name
         db.session.commit()
@@ -40,7 +43,9 @@ def test_change_workgroup_name_failure_invalid_symbols(app: Flask, client: Flask
     original_name = "Test-Workgroup"
     new_name = "****-Workgroup"
     error_message = "Error: Name contains invalid symbols."
-    response = client.post(f"/change_workgroup_name/{original_name}/{new_name}")
+    with app.app_context():
+        workgroup_id = services.workgroup.from_name(original_name).id
+    response = client.post(f"/change_workgroup_name/{workgroup_id}/{new_name}")
     with app.app_context():
         original_wg_name = services.workgroup.from_name(original_name)
     assert (
@@ -61,7 +66,8 @@ def test_change_workgroup_name_failure_duplicate(app: Flask, client: FlaskClient
         original_name = "Test-Workgroup"
         new_name = "duplicate"
         error_message = "Workgroup name already exists"
-        response = client.post(f"/change_workgroup_name/{original_name}/{new_name}")
+        workgroup_id = services.workgroup.from_name(original_name).id
+        response = client.post(f"/change_workgroup_name/{workgroup_id}/{new_name}")
         original_wg_name = services.workgroup.from_name(original_name)
     assert (
         original_wg_name is not None
