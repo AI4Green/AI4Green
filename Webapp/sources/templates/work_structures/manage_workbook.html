@@ -135,14 +135,14 @@
     // when workbooks dropdown is changed, the list of workbook users is updated
     // manage_workgroup/book
     $(document).on('change', '#workbooks', function(url) {
-        let workbook = $("#workbooks").val();
-        let workgroup = $("#current_workgroup_id").val()
+        let workbook = encodeURIComponent($("#workbooks").val());
+        let workgroup = encodeURIComponent($("#current_workgroup_id").val());
         window.location.href = "/manage_workbook/" + workgroup + "/no/" + workbook;
     });
     function make_change(id, mode){
-        let workbook = $("#workbooks").val();
-        let workgroup = $("#current_workgroup_id").val()
-        let email = $("#" + id).val()
+        let workbook = encodeURIComponent($("#workbooks").val());
+        let workgroup = encodeURIComponent($("#current_workgroup_id").val());
+        let email = encodeURIComponent($("#" + id).val());
         fetch('/manage_workbook/' +  workgroup + '/' + workbook + '/' + email + '/' + mode).then(function(response) {
             response.json().then(function(data) {
                 alert(data.feedback);
@@ -151,9 +151,9 @@
         });
     }
      function make_change_request(id, mode){
-        let workbook = $("#workbooks").val();
-        let workgroup = $("#current_workgroup_id").val();
-        let email = $("#" + id).val()
+        let workbook = encodeURIComponent($("#workbooks").val());
+        let workgroup = encodeURIComponent($("#current_workgroup_id").val());
+        let email = encodeURIComponent($("#" + id).val());
         fetch('/manage_workbook_request/' + workgroup + "/" + workbook + '/' + email + '/' + mode).then(function(response) {
             response.json().then(function(data) {
                 alert(data.feedback);
