@@ -4,12 +4,12 @@
 The main file of the app
 """
 import os
-from typing import Dict
+from typing import Any, Dict
 
 from apiflask import APIFlask
 from flask import Flask
 from sources import config, models
-from sources.auxiliary import get_notification_number, get_workgroups
+from sources.auxiliary import get_notification_number, get_user_workgroups
 from sources.extensions import db, login, ma, mail, migrate, oidc
 from sources.services.message_queue.producers import (
     AzureQueueProducer,
@@ -298,18 +298,22 @@ def register_blueprints(app: Flask) -> None:
     app.register_blueprint(audit_log_bp)
 
 
-def inject_session_context(app: Flask) -> Dict[str, str]:
+def inject_session_context(app: Flask) -> Dict[str, Any]:
     """
     This hides the footer in testing mode through a jinja variable sent to base html for every rendered template
 
     """
-    workgroups = get_workgroups()
+    # the current user's workgroups: names for existing templates, and the
+    # workgroups themselves for links that use their ids
+    user_workgroups = get_user_workgroups()
+    workgroups = [workgroup.name for workgroup in user_workgroups]
     notification_number = get_notification_number()
     if "UNIT_TEST" in os.environ:
         return dict(
             session_type="UNIT_TEST",
             marvin_js_key=app.config["MARVIN_JS_API_KEY"],
             workgroups=workgroups,
+            user_workgroups=user_workgroups,
             notification_number=notification_number,
         )
     else:
@@ -317,5 +321,6 @@ def inject_session_context(app: Flask) -> Dict[str, str]:
             session_type="",
             marvin_js_key=app.config["MARVIN_JS_API_KEY"],
             workgroups=workgroups,
+            user_workgroups=user_workgroups,
             notification_number=notification_number,
         )

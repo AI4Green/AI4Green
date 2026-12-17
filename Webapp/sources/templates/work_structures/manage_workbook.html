@@ -126,22 +126,23 @@
     </div>
     <br>
     {% endif %}
-    <a href="{{url_for('create_workbook.create_workbook', workgroup=current_workgroup)}}" id="create-workbook-button" class="btn btn-success">Create Workbook</a>
+    <a href="{{url_for('create_workbook.create_workbook', workgroup_id=workgroup_id)}}" id="create-workbook-button" class="btn btn-success">Create Workbook</a>
     <a class="btn btn-primary" href="{{url_for('export_data.export_data_home')}}">Export Workbook</a>
 <input type="hidden" id="current_workgroup" value="{{ current_workgroup }}">
+<input type="hidden" id="current_workgroup_id" value="{{ workgroup_id }}">
 </div>
 <script>
     // when workbooks dropdown is changed, the list of workbook users is updated
     // manage_workgroup/book
     $(document).on('change', '#workbooks', function(url) {
-        let workbook = $("#workbooks").val();
-        let workgroup = $("#current_workgroup").val()
+        let workbook = encodeURIComponent($("#workbooks").val());
+        let workgroup = encodeURIComponent($("#current_workgroup_id").val());
         window.location.href = "/manage_workbook/" + workgroup + "/no/" + workbook;
     });
     function make_change(id, mode){
-        let workbook = $("#workbooks").val();
-        let workgroup = $("#current_workgroup").val()
-        let email = $("#" + id).val()
+        let workbook = encodeURIComponent($("#workbooks").val());
+        let workgroup = encodeURIComponent($("#current_workgroup_id").val());
+        let email = encodeURIComponent($("#" + id).val());
         fetch('/manage_workbook/' +  workgroup + '/' + workbook + '/' + email + '/' + mode).then(function(response) {
             response.json().then(function(data) {
                 alert(data.feedback);
@@ -150,9 +151,9 @@
         });
     }
      function make_change_request(id, mode){
-        let workbook = $("#workbooks").val();
-        let workgroup = $("#current_workgroup").val();
-        let email = $("#" + id).val()
+        let workbook = encodeURIComponent($("#workbooks").val());
+        let workgroup = encodeURIComponent($("#current_workgroup_id").val());
+        let email = encodeURIComponent($("#" + id).val());
         fetch('/manage_workbook_request/' + workgroup + "/" + workbook + '/' + email + '/' + mode).then(function(response) {
             response.json().then(function(data) {
                 alert(data.feedback);

@@ -37,9 +37,11 @@ from sources.extensions import db
 from . import manage_workgroup_bp
 
 
-@manage_workgroup_bp.route("/manage_workgroup/<workgroup>", methods=["GET", "POST"])
 @manage_workgroup_bp.route(
-    "/manage_workgroup/<workgroup>/<has_request>", methods=["GET", "POST"]
+    "/manage_workgroup/<int:workgroup_id>", methods=["GET", "POST"]
+)
+@manage_workgroup_bp.route(
+    "/manage_workgroup/<int:workgroup_id>/<has_request>", methods=["GET", "POST"]
 )
 @login_required
 @principal_investigator_required
@@ -47,23 +49,23 @@ from . import manage_workgroup_bp
     security="sessionAuth",
     description="Requires login and Principal Investigator role in the specified workgroup.",
 )
-def manage_workgroup(workgroup: str, has_request: str = "no") -> Response:
+def manage_workgroup(workgroup_id: int, has_request: str = "no") -> Response:
     """
     Renders the page for managing a workgroup. This page allows the PI to view all members of the workgroup, remove
     members, change roles, and view requests to join the workgroup.
 
     Args:
-        workgroup:
-        has_request:
+        workgroup_id: the workgroup's id
+        has_request: "yes" to open the requests tab
 
     Returns:
         flask.Response The rendered manage workgroup page for the specific workgroup
     """
     workgroups = get_workgroups()
-    current_workgroup = workgroup
+    wg = services.workgroup.get_or_404(workgroup_id)
+    current_workgroup = wg.name
     notification_number = get_notification_number()
     # get all the pis, srs, and sms in the group
-    wg = services.workgroup.from_name(current_workgroup)
     pi, sr, sm = get_all_workgroup_members(wg)
 
     # get requests for this workgroup
@@ -97,7 +99,7 @@ def manage_workgroup(workgroup: str, has_request: str = "no") -> Response:
 
 
 @manage_workgroup_bp.route(
-    "/manage_workgroup/make_change/<workgroup>/<email>/<mode>/<current_status>",
+    "/manage_workgroup/make_change/<int:workgroup_id>/<email>/<mode>/<current_status>",
     methods=["GET", "POST"],
 )
 @login_required
@@ -107,13 +109,13 @@ def manage_workgroup(workgroup: str, has_request: str = "no") -> Response:
     description="Requires login and Principal Investigator role in the specified workgroup.",
 )
 def make_change_to_workgroup(
-    workgroup: str, email: str, mode: str, current_status: str
+    workgroup_id: int, email: str, mode: str, current_status: str
 ) -> Response:
     """
     Enables a principal investigator to changes the role of a user in a workgroup or remove them from the workgroup.
 
     Args:
-        workgroup: the workgroup name
+        workgroup_id: the workgroup's id
         email: the email of the user to be changed or removed
         mode: the action to be taken, either remove or change role
         current_status: the current role of the user in the workgroup
@@ -123,7 +125,7 @@ def make_change_to_workgroup(
     """
 
     # find the person and workgroup objects that the change relates to
-    wg = services.workgroup.from_name(workgroup)
+    wg = services.workgroup.get_or_404(workgroup_id)
     person = services.person.from_email(email)
     # mode is either remove user from workgroup or change role in workgroup
     if mode == "remove":
@@ -184,10 +186,12 @@ def make_change_to_workgroup(
 
 # PI/SR status request page
 @manage_workgroup_bp.route(
-    "/PI_status_request/<user_type>/<new_role>/<workgroup>", methods=["GET", "POST"]
+    "/PI_status_request/<user_type>/<new_role>/<int:workgroup_id>",
+    methods=["GET", "POST"],
 )
 @manage_workgroup_bp.route(
-    "/SR_status_request/<user_type>/<new_role>/<workgroup>", methods=["GET", "POST"]
+    "/SR_status_request/<user_type>/<new_role>/<int:workgroup_id>",
+    methods=["GET", "POST"],
 )
 @login_required
 @workgroup_member_required
@@ -195,27 +199,22 @@ def make_change_to_workgroup(
     security="sessionAuth",
     description="Requires login and membership in the specified workgroup.",
 )
-def status_request(user_type: str, new_role: str, workgroup: str) -> Response:
+def status_request(user_type: str, new_role: str, workgroup_id: int) -> Response:
     """
     Allows a user to request a change in role within a workgroup. The request is sent to the workgroup
 
     Args:
         user_type: the current role of the user
         new_role: the requested new role of the user
-        workgroup: the workgroup name
+        workgroup_id: the workgroup's id
 
     Returns:
         Redirect to the home page with a message indicating the request has been made
     """
+    wg = services.workgroup.get_or_404(workgroup_id)
+    workgroup = wg.name
     # find all the PIs for the workgroup
-    pis = (
-        db.session.query(models.Person)
-        .join(models.t_Person_WorkGroup)
-        .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup)
-        .all()
-    )
-    wg = services.workgroup.from_name(workgroup)
+    pis = wg.principal_investigator
 
     # find the person
     person = services.person.from_current_user_email()
@@ -261,7 +260,7 @@ def status_request(user_type: str, new_role: str, workgroup: str) -> Response:
 
 
 @manage_workgroup_bp.route(
-    "/manage_workgroup/change_status_request/<workgroup>/<email>/<mode>/<decision>",
+    "/manage_workgroup/change_status_request/<int:workgroup_id>/<email>/<mode>/<decision>",
     methods=["GET", "POST"],
 )
 @login_required
@@ -271,14 +270,14 @@ def status_request(user_type: str, new_role: str, workgroup: str) -> Response:
     description="Requires login and Principal Investigator role in the specified workgroup.",
 )
 def change_status_from_request(
-    workgroup: str, email: str, mode: str, decision: str
+    workgroup_id: int, email: str, mode: str, decision: str
 ) -> Response:
     """
     Responds to a status request from a user to change their role in a workgroup. The PI can approve or deny the request
     and the user will be notified of the decision.
 
     Args:
-        workgroup: the workgroup name
+        workgroup_id: the workgroup's id
         email: the email of the user who requested the change
         mode: the mode of the request, either to-sm, sr-to-pi, or sm-to-pi
         decision: the decision of the PI, either approve or deny
@@ -287,7 +286,7 @@ def change_status_from_request(
         JSON message of success or failure
     """
 
-    wg = services.workgroup.from_name(workgroup)
+    wg = services.workgroup.get_or_404(workgroup_id)
 
     # change request to inactive
     request_objs = services.requests.get_from_email_and_workgroup(email, wg)
@@ -360,14 +359,18 @@ def go_to_workgroup(workgroup: str) -> Response:
     """
     Redirects the user to the workgroup management page from a notification
     Args:
-        workgroup: the workgroup name
+        workgroup: the workgroup name, which notifications still hold (AB#258668)
 
     Returns:
         Redirect to the workgroup management page
     """
+    wg = services.workgroup.from_name(workgroup)
+    if wg is None:
+        flash("This Workgroup does not exist.")
+        return redirect(url_for("main.index"))
     return redirect(
         url_for(
-            "manage_workgroup.manage_workgroup", has_request="yes", workgroup=workgroup
+            "manage_workgroup.manage_workgroup", has_request="yes", workgroup_id=wg.id
         )
     )
 
@@ -379,16 +382,15 @@ def go_to_workgroup(workgroup: str) -> Response:
     security="sessionAuth",
     description="Requires login and Principal Investigator role in the specified workgroup.",
 )
-def add_user_by_email(workgroup):
+def add_user_by_email():
     """
     Allows a principal investigator to add a user to a workgroup by email. A request is sent to the user to join the
-    workgroup.
-    Args:
-        workgroup: the workgroup name
+    workgroup, which is given by the workgroup_id request argument.
 
     Returns:
         Redirect to the workgroup management page with a message indicating the request has been sent.
     """
+    wg = services.workgroup.get_or_404(request.args.get("workgroup_id", type=int))
     email = request.args.get("email")
     user_type = request.args.get("user_type")
 
@@ -402,23 +404,22 @@ def add_user_by_email(workgroup):
         return redirect(
             url_for(
                 "manage_workgroup.manage_workgroup",
-                workgroup=workgroup,
+                workgroup_id=wg.id,
                 has_request="no",
             )
         )
 
-    wg = services.workgroup.from_name(workgroup)
     refusal = services.workgroup_requests.join_refusal(added_person, wg, inviting=True)
     if refusal:
         flash(refusal)
         return redirect(
             url_for(
                 "manage_workgroup.manage_workgroup",
-                workgroup=workgroup,
+                workgroup_id=wg.id,
                 has_request="no",
             )
         )
-    if not services.workgroup.get_user_type(workgroup, user):
+    if not services.workgroup.get_user_type(wg, user):
         notification = services.notifications.add_user_by_email_request(
             added_person, wg, new_role_display_string
         )
@@ -432,7 +433,7 @@ def add_user_by_email(workgroup):
             return redirect(
                 url_for(
                     "manage_workgroup.manage_workgroup",
-                    workgroup=workgroup,
+                    workgroup_id=wg.id,
                     has_request="no",
                 )
             )
@@ -461,30 +462,32 @@ def add_user_by_email(workgroup):
 
     return redirect(
         url_for(
-            "manage_workgroup.manage_workgroup", workgroup=workgroup, has_request="no"
+            "manage_workgroup.manage_workgroup", workgroup_id=wg.id, has_request="no"
         )
     )
 
 
-@manage_workgroup_bp.route("/generate_qr_code/<workgroup>", methods=["GET", "POST"])
+@manage_workgroup_bp.route(
+    "/generate_qr_code/<int:workgroup_id>", methods=["GET", "POST"]
+)
 @principal_investigator_required
 @login_required
 @manage_workgroup_bp.doc(
     security="sessionAuth",
     description="Requires login and Principal Investigator role in the specified workgroup.",
 )
-def generate_qr_code(workgroup=None):
+def generate_qr_code(workgroup_id: int):
     """
     Generates a QR code for a workgroup that allows a user to join the workgroup by scanning the code.
 
     Args:
-        workgroup: the workgroup name
+        workgroup_id: the workgroup's id
 
     Returns:
         flask.Response with a JSON message of the QR code image
     """
     token = services.email_services.get_encoded_token(
-        31536000, {"workgroup": workgroup}
+        31536000, {"workgroup_id": workgroup_id}
     )
     url = f"https://{current_app.config['SERVER_NAME']}/qr_add_user/{token}"
     logo = Image.open("sources/static/img/favicon.ico")
@@ -511,15 +514,17 @@ def generate_qr_code(workgroup=None):
 def add_user_by_qr(token=None):
     workgroup = services.email_services.verify_qr_code_for_add_user_token(token)
     if workgroup:
-        return redirect(url_for("join_workgroup.join_workgroup", workgroup=workgroup))
+        return redirect(
+            url_for("join_workgroup.join_workgroup", workgroup_id=workgroup.id)
+        )
 
     else:
-        flash("This QR code has expired.")
+        flash("This QR code has expired or is no longer valid.")
         return redirect(url_for("main.index"))
 
 
 @manage_workgroup_bp.route(
-    "/change_workgroup_name/<workgroup>/<new_name>", methods=["POST"]
+    "/change_workgroup_name/<int:workgroup_id>/<new_name>", methods=["POST"]
 )
 @principal_investigator_required
 @login_required
@@ -527,22 +532,23 @@ def add_user_by_qr(token=None):
     security="sessionAuth",
     description="Requires login and Principal Investigator role in the specified workgroup.",
 )
-def change_name(workgroup: str, new_name: str):
+def change_name(workgroup_id: int, new_name: str):
     """
     Calls a verify workgroup name function in /manage_workgroup/routes.py, verifies the output is the same as the user
     input. If so,the new name is committed to the database. If error, the feedback is returned with a 400 error.
 
     Args:
-        workgroup_name: str, the current workgroup name
+        workgroup_id: int, the workgroup's id
         new_name: str, the new name input by the user
     Returns:
         JSON message of either success or failure
 
     """
+    wg_object = services.workgroup.get_or_404(workgroup_id)
+    workgroup = wg_object.name
     verify_name = services.workgroup.verify_wg_name(workgroup, new_name)
 
     if verify_name == new_name:
-        wg_object = services.workgroup.from_name(workgroup)
         wg_object.name = new_name
         db.session.commit()
         all_members = services.workgroup.list_all_members(wg_object)
@@ -552,7 +558,11 @@ def change_name(workgroup: str, new_name: str):
 
         return (
             jsonify(
-                {"message": "Workgroup name successfully changed", "new_name": new_name}
+                {
+                    "message": "Workgroup name successfully changed",
+                    "new_name": new_name,
+                    "workgroup_id": wg_object.id,
+                }
             ),
             200,
         )

@@ -7,7 +7,6 @@ nothing changes. COSHH forms record the institution they belong to.
 
 from datetime import datetime
 from typing import Any, Dict
-from urllib.parse import quote
 
 import pytest
 from flask import Flask
@@ -87,8 +86,10 @@ def _workspace(app: Flask, member: bool) -> Dict[str, Any]:
 
 
 def _create_workbook(client: FlaskClient, workgroup: str, name: str):
+    with client.application.app_context():
+        workgroup_id = services.workgroup.from_name(workgroup).id
     return client.post(
-        f"/create_workbook/{workgroup}",
+        f"/create_workbook/{workgroup_id}",
         data={"workbook": name, "abbreviation": "NEW", "submit": True},
     )
 
@@ -146,7 +147,9 @@ def test_non_members_cannot_create_workbooks(app: Flask, membership_required):
     name = f"Refused Book {_unique()}"
     response = _create_workbook(data["client"], data["workgroup"], name)
     assert response.status_code == 302
-    assert response.location.endswith(f"/workgroup/{quote(data['workgroup'])}")
+    with app.app_context():
+        workgroup_id = services.workgroup.from_name(data["workgroup"]).id
+    assert response.location.endswith(f"/workgroup/{workgroup_id}")
     page = data["client"].get(response.location)
     assert b"Only its members can create" in page.data
     with app.app_context():

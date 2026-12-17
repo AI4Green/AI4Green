@@ -25,42 +25,36 @@ class CreateWorkbookForm(FlaskForm):
     submit = SubmitField("Create Workbook", render_kw={"class": "btn btn-primary"})
 
 
-@create_workbook_bp.route("/create_workbook/<workgroup>", methods=["GET", "POST"])
+@create_workbook_bp.route("/create_workbook/<int:workgroup_id>", methods=["GET", "POST"])
 @login_required
 @principal_investigator_or_senior_researcher_required
 @create_workbook_bp.doc(
     security="sessionAuth",
     description="Requires login and Principal Investigator or Senior Researcher role in the specified workgroup.",
 )
-def create_workbook(workgroup: str) -> Response:
+def create_workbook(workgroup_id: int) -> Response:
     """Creates a workbook using a FlaskForm. The book is created by a principal investigator
      or senior researcher and they must provide the name and workgroup the workbook should belong to
 
     Args:
-        workgroup (str): The name of the workgroup the workbook should belong to
+        workgroup_id (int): The id of the workgroup the workbook should belong to
 
     Returns:
         flask.Response: The rendered template for creating a workbook
         or a redirect to the manage workbook page for the new workbook
     """
-    workgroup_name = workgroup  # make variable names consistent with other files
+    workgroup = services.workgroup.get_or_404(workgroup_id)
+    workgroup_name = workgroup.name
     workgroups = get_workgroups()
     notification_number = get_notification_number()
     form = CreateWorkbookForm()
 
-    workgroup = (
-        db.session.query(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup_name)
-        .first()
-    )
     refusal = services.workgroup_requests.creation_refusal(
         current_user.Person, workgroup
     )
     if refusal:
         flash(refusal)
-        return redirect(
-            url_for("workgroup.workgroup", workgroup_selected=workgroup_name)
-        )
+        return redirect(url_for("workgroup.workgroup", workgroup_id=workgroup.id))
     # on valid submit
     if request.method == "POST" and form.validate_on_submit():
         # validates against special characters in workbook name
@@ -149,13 +143,7 @@ def create_workbook(workgroup: str) -> Response:
         db.session.add(new_workbook)
         db.session.commit()
 
-        workbook = (
-            db.session.query(models.WorkBook)
-            .filter(models.WorkBook.name == workbook_name)
-            .join(models.WorkGroup)
-            .filter(models.WorkGroup.name == workgroup_name)
-            .first()
-        )
+        workbook = new_workbook
 
         # record access change
         message = services.data_access_history.DataAccessMessage(
@@ -174,7 +162,7 @@ def create_workbook(workgroup: str) -> Response:
         return redirect(
             url_for(
                 "manage_workbook.manage_workbook",
-                workgroup=workgroup_name,
+                workgroup_id=workgroup.id,
                 has_request="no",
                 workbook=workbook.id,
             )

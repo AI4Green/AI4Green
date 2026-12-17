@@ -360,11 +360,11 @@ export const NavBar = ({
           <NavDropdown icon={BsPeopleFill} label="Workgroup">
             {workgroups.map((wg) => (
               <MenuItem
-                key={wg}
-                href={`/workgroup/${encodeURIComponent(wg)}`}
+                key={wg.id}
+                href={`/workgroup/${wg.id}`}
                 {...menuItemStyles}
               >
-                {wg}
+                {wg.name}
               </MenuItem>
             ))}
           </NavDropdown>

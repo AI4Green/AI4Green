@@ -2,7 +2,7 @@ from typing import Any, Dict
 
 from flask_login import current_user, login_required
 from sources import services
-from sources.auxiliary import get_workgroups
+from sources.auxiliary import get_user_workgroups
 
 from . import users_api_bp
 
@@ -51,5 +51,8 @@ def me() -> Dict[str, Any]:
             }
             for membership in services.institutions.institutions_for(person)
         ],
-        "workgroups": get_workgroups(),
+        "workgroups": [
+            {"id": workgroup.id, "name": workgroup.name}
+            for workgroup in get_user_workgroups()
+        ],
     }

@@ -13,38 +13,37 @@ from sources.auxiliary import (
 from . import workgroup_bp
 
 
-@workgroup_bp.route("/workgroup/<workgroup_selected>", methods=["GET", "POST"])
+@workgroup_bp.route("/workgroup/<int:workgroup_id>", methods=["GET", "POST"])
 @workgroup_bp.route(
-    "/workgroup/<workgroup_selected>/<workbook_selected>", methods=["GET", "POST"]
+    "/workgroup/<int:workgroup_id>/<workbook_selected>", methods=["GET", "POST"]
 )
 @login_required
 @workgroup_bp.doc(security="sessionAuth")
-def workgroup(
-    workgroup_selected: str, workbook_selected: Optional[str] = None
-) -> Response:
+def workgroup(workgroup_id: int, workbook_selected: Optional[str] = None) -> Response:
     """
     Workgroup page, shows all the workbooks in a workgroup and allows the user to select a workbook to view and
     see the reactions in that workbook. Must be a member of the workgroup.
 
     Args:
-        workgroup_selected: workgroup to be selected
+        workgroup_id: id of the workgroup to show
         workbook_selected: workbook to be selected
 
     Returns:
         flask.Response: renders the workgroup page
     """
-    if not security_member_workgroup(workgroup_selected):
+    workgroup_selected_obj = services.workgroup.get_or_404(workgroup_id)
+    if not security_member_workgroup(workgroup_selected_obj):
         flash("You do not have permission to view this page")
         return redirect(url_for("main.index"))
+    # the rest of the page still finds workgroups by name (AB#258466)
+    workgroup_selected = workgroup_selected_obj.name
 
     workgroups = get_workgroups()
 
-    # finds workgroup object (needs institution later)
-    workgroup_selected_obj = services.workgroup.from_name(workgroup_selected)
     approval_status = workgroup_selected_obj.approved
     notification_number = get_notification_number()
 
-    user_type = services.workgroup.get_user_type(workgroup_selected, current_user)
+    user_type = services.workgroup.get_user_type(workgroup_selected_obj, current_user)
 
     # get lists of workbooks, and the next reaction id for each workbooks
     workbooks = services.workbook.get_workbooks_from_user_group_combination(
@@ -82,6 +81,7 @@ def workgroup(
     return render_template(
         "work_structures/workgroup.html",
         workgroup_selected=workgroup_selected,
+        workgroup_id=workgroup_selected_obj.id,
         workbooks=workbooks,
         workgroups=workgroups,
         user_type=user_type,

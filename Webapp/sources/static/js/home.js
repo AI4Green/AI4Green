@@ -186,8 +186,8 @@ function newType(type) {
         window.location.href = "/create_workgroup"
     }
     else if (type == "workbook") {
-        var workgroup = document.getElementsByClassName("btn icon workgroup focused")[0].id
-        window.location.href = "/create_workbook/" + workgroup
+        var workgroupId = document.getElementsByClassName("btn icon workgroup focused")[0].dataset.id
+        window.location.href = "/create_workbook/" + workgroupId
     }
 
     else {

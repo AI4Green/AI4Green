@@ -1,6 +1,7 @@
 import re
-from typing import List
+from typing import List, Optional, Union
 
+from flask import abort
 from sources import models, services
 from sources.extensions import db
 from sqlalchemy import func
@@ -23,16 +24,43 @@ def from_name(name: str) -> models.WorkGroup:
     )
 
 
-def from_id(id: int) -> models.WorkGroup:
+def from_id(id: int) -> Optional[models.WorkGroup]:
     """Returns the database workgroup object from the id"""
     return db.session.query(models.WorkGroup).filter(models.WorkGroup.id == id).first()
 
 
-def get_workgroup_pi(workgroup_name: str) -> List[models.User]:
+def get_or_404(workgroup_id: int) -> models.WorkGroup:
+    """
+    Returns the workgroup with the given id, or aborts with 404 if there is none.
+
+    Args:
+        workgroup_id: the workgroup's id
+
+    Returns:
+        The workgroup.
+    """
+    workgroup = from_id(workgroup_id)
+    if workgroup is None:
+        abort(404)
+    return workgroup
+
+
+WorkGroupRef = Union[str, models.WorkGroup]
+"""A workgroup, or its name. Names are being replaced by workgroups (AB#258466)."""
+
+
+def _matches(workgroup: WorkGroupRef):
+    """The filter that selects the given workgroup, by id when it is one, else by name."""
+    if isinstance(workgroup, models.WorkGroup):
+        return models.WorkGroup.id == workgroup.id
+    return models.WorkGroup.name == workgroup
+
+
+def get_workgroup_pi(workgroup_name: WorkGroupRef) -> List[models.User]:
     """
     Gets a list of all Principal Investigator users for the specified workgroup
     Args:
-        workgroup_name: name of the workgroup to search
+        workgroup_name: the workgroup to search, or its name
 
     Returns:
         models.User, list of Users that are Principal Investigators for the specified workgroup
@@ -43,16 +71,16 @@ def get_workgroup_pi(workgroup_name: str) -> List[models.User]:
         .join(models.Person)
         .join(models.t_Person_WorkGroup)
         .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup_name)
+        .filter(_matches(workgroup_name))
         .all()
     )
 
 
-def get_workgroup_sr(workgroup_name: str) -> List[models.User]:
+def get_workgroup_sr(workgroup_name: WorkGroupRef) -> List[models.User]:
     """
     Gets a list of all Senior Researcher users for the specified workgroup
     Args:
-        workgroup_name: name of the workgroup to search
+        workgroup_name: the workgroup to search, or its name
 
     Returns:
         models.User, list of Users that are Senior Researchers for the specified workgroup
@@ -63,16 +91,16 @@ def get_workgroup_sr(workgroup_name: str) -> List[models.User]:
         .join(models.Person)
         .join(models.t_Person_WorkGroup_2)
         .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup_name)
+        .filter(_matches(workgroup_name))
         .all()
     )
 
 
-def get_workgroup_sm(workgroup_name: str) -> List[models.User]:
+def get_workgroup_sm(workgroup_name: WorkGroupRef) -> List[models.User]:
     """
     Gets a list of all Standard Member users for the specified workgroup
     Args:
-        workgroup_name: name of the workgroup to search
+        workgroup_name: the workgroup to search, or its name
 
     Returns:
         models.User, list of Users that are Standard Members for the specified workgroup
@@ -83,16 +111,16 @@ def get_workgroup_sm(workgroup_name: str) -> List[models.User]:
         .join(models.Person)
         .join(models.t_Person_WorkGroup_3)
         .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup_name)
+        .filter(_matches(workgroup_name))
         .all()
     )
 
 
-def get_user_type(workgroup_name: str, user: models.User) -> str:
+def get_user_type(workgroup_name: WorkGroupRef, user: models.User) -> Optional[str]:
     """
     Returns the user type of the current user in the specified workgroup
     Args:
-        workgroup_name: str, name of workgroup to search
+        workgroup_name: the workgroup to search, or its name
         user: models.User, the user for which to check membership
 
     Returns:
@@ -158,9 +186,9 @@ def list_all_members(workgroup: models.WorkGroup) -> List[models.Person]:
     Returns:
         List[models.Person], a list of all persons associated with the workgroup.
     """
-    senior_researchers = get_workgroup_sr(workgroup.name)
-    standard_members = get_workgroup_sm(workgroup.name)
-    principal_investigator = get_workgroup_pi(workgroup.name)
+    senior_researchers = get_workgroup_sr(workgroup)
+    standard_members = get_workgroup_sm(workgroup)
+    principal_investigator = get_workgroup_pi(workgroup)
     all_users = senior_researchers + standard_members + principal_investigator
     all_persons = [services.person.from_id(x.person) for x in all_users]
 

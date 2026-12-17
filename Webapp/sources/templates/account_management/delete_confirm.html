@@ -5,7 +5,7 @@
     {% for wg in wgs_pi %}
     <p>You are the sole Principal Investigator for workgroup: <b>{{ wg.name }}</b><br>
     If no action is taken, all workbooks and reactions within this workgroup will be archived. Please consider assigning a new Principal Investigator.</p>
-    <a href="/delete_profile/reassign/{{ wg.name }}" class="btn btn-primary" id="assign-new-pi{{loop.index}}">Assign New PI</a><br><br>
+    <a href="/delete_profile/reassign/{{ wg.id }}" class="btn btn-primary" id="assign-new-pi{{loop.index}}">Assign New PI</a><br><br>
     {% endfor %}
     <br>
     <p style="color:red">Please confirm you wish to delete your profile.</p>

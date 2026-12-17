@@ -16,7 +16,7 @@ function make_change(id, mode, current_status) {
     }
   }
   let email = getVal($("#" + id));
-  let workgroup = getVal($("#current_workgroup"));
+  let workgroup = getVal($("#current_workgroup_id"));
   fetch(
     "/manage_workgroup/make_change/" +
       workgroup +
@@ -44,7 +44,7 @@ function make_change(id, mode, current_status) {
  */
 function make_change_request(id, mode, decision) {
   let email = getVal($("#" + id));
-  let workgroup = getVal($("#current_workgroup"));
+  let workgroup = getVal($("#current_workgroup_id"));
   fetch(
     "/manage_workgroup/change_status_request/" +
       workgroup +
@@ -74,16 +74,13 @@ function addUserByEmailModal() {
  *
  */
 function generateQRCode() {
-  let currentWorkgroup = getVal($("#current_workgroup"));
+  let workgroupId = getVal($("#current_workgroup_id"));
 
-  fetch("/generate_qr_code/" + currentWorkgroup, {
+  fetch("/generate_qr_code/" + workgroupId, {
     headers: {
       "Content-Type": "application/json",
     },
     method: "POST",
-    body: JSON.stringify({
-      workgroup: currentWorkgroup,
-    }),
   })
     .then(function (response) {
       return response.json();
@@ -140,14 +137,14 @@ function hideConfirmation() {
  */
 function submitNameChange() {
   const newName = document.getElementById("new-name").value;
-  const workgroupName = document.getElementById("current_workgroup").value;
+  const workgroupId = document.getElementById("current_workgroup_id").value;
 
   if (!newName) {
     alert("Error: Workgroup name cannot be empty.");
     return;
   }
 
-  fetch(`/change_workgroup_name/${workgroupName}/${newName}`, {
+  fetch(`/change_workgroup_name/${workgroupId}/${encodeURIComponent(newName)}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -158,7 +155,7 @@ function submitNameChange() {
       if (response.ok) {
         response.json().then((data) => {
           alert("Workgroup name successfully changed!");
-          const newUrl = `/manage_workgroup/${data.new_name}`;
+          const newUrl = `/manage_workgroup/${data.workgroup_id}`;
           window.location.href = newUrl; // Redirect to the new workgroup page
         });
       } else {

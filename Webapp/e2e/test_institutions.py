@@ -12,6 +12,7 @@ A Site Admin approves the institution on Manage institutions.
 import re
 from typing import Callable
 
+from e2e.pages.base_page import BasePage
 from e2e.pages.create_workbook_page import CreateWorkbookPage
 from e2e.pages.create_workgroup_page import CreateWorkgroupPage
 from e2e.pages.institutions_pages import (
@@ -130,7 +131,8 @@ def test_request_approve_and_join_an_institution(
 
     # the colleague, its PI, starts moving the workgroup to the Default
     # Institution from Manage Workgroup
-    colleague.goto(f"/manage_workgroup/{WORKGROUP}")
+    colleague.goto(BasePage(colleague).workgroup_path(WORKGROUP))
+    colleague.locator("#manage-workgroup").click()
     colleague.locator("#transfer-workgroup").click()
     transfer_page = WorkgroupTransferPage(colleague)
     expect(transfer_page.heading(WORKGROUP)).to_be_visible()
