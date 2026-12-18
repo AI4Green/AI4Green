@@ -127,21 +127,34 @@ def test_outsiders_cannot_request_workgroups_in_an_institution(app: Flask):
         assert error.value.status_code == 403
 
 
-def test_workgroup_names_stay_unique_across_the_site(app: Flask):
-    first = _institution(app)
-    second = _institution(app)
+def test_workgroup_names_are_unique_within_an_institution(app: Flask):
+    institution = _institution(app)
     name = _name("Shared Lab")
-    _request_page(first["member"], first["id"], name)
+    _request_page(institution["member"], institution["id"], name)
     response = _request_page(
-        second["member"], second["id"], name.replace(" ", "-").upper()
+        institution["admin"], institution["id"], name.replace(" ", "-").upper()
     )
     assert b"A Workgroup of this name already exists" in response.data
     with app.app_context():
         assert (
             db.session.query(models.WorkGroup)
-            .filter(models.WorkGroup.institution == second["id"])
+            .filter(models.WorkGroup.institution == institution["id"])
             .count()
-            == 0
+            == 1
+        )
+
+
+def test_other_institutions_can_use_the_same_workgroup_name(app: Flask):
+    first = _institution(app)
+    second = _institution(app)
+    name = _name("Shared Lab")
+    _request_page(first["member"], first["id"], name)
+    response = _request_page(second["member"], second["id"], name)
+    assert b"A Workgroup of this name already exists" not in response.data
+    with app.app_context():
+        named = db.session.query(models.WorkGroup).filter_by(name=name).all()
+        assert sorted(workgroup.institution for workgroup in named) == sorted(
+            [first["id"], second["id"]]
         )
 
 
@@ -252,6 +265,7 @@ def _pending_workgroup_with_workbook(app: Flask) -> Dict[str, Any]:
         return {
             "client": _client(app, username),
             "workgroup": workgroup.name,
+            "workgroup_id": workgroup.id,
             "workbook": workbook.name,
         }
 
@@ -280,7 +294,7 @@ def test_pending_workgroups_block_new_reactions(app: Flask):
     response = data["client"].post(
         "/new_reaction",
         data={
-            "workgroup": data["workgroup"],
+            "workgroup_id": data["workgroup_id"],
             "workbook": data["workbook"],
             "reactionName": "Blocked reaction",
             "reactionID": "PWB-001",

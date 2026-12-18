@@ -1,12 +1,12 @@
 from flask.testing import FlaskClient
-from tests.utils import login
+from tests.utils import login, main_workgroup_id
 
 
 def test_autosave(client: FlaskClient):
     """Tests the response when autosaving a reaction"""
     login(client)
     # Define form data to send in the request
-    form_data = make_autosave_form()
+    form_data = make_autosave_form(main_workgroup_id(client.application))
     # Send a POST request to the route with the form data and confirm response
     response = client.post("/_autosave", data=form_data)
     assert (
@@ -18,7 +18,7 @@ def test_polymer_save(client: FlaskClient):
     """Tests the responses when saving and getting reaction type"""
     login(client)
     # Define form data to send in the request
-    form_data = make_polymer_save_form()
+    form_data = make_polymer_save_form(main_workgroup_id(client.application))
     # Send a POST request to the route with the form data and confirm response
     response = client.post("/_save_polymer_mode", data=form_data)
     assert (
@@ -27,7 +27,7 @@ def test_polymer_save(client: FlaskClient):
 
     # Define form data to send in the request
     form_data = {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": main_workgroup_id(client.application),
         "workbook": "Test-Workbook",
         "reactionID": "TW1-001",
     }
@@ -36,12 +36,12 @@ def test_polymer_save(client: FlaskClient):
     assert response.status_code == 200 and response.json is True
 
 
-def make_autosave_form():
+def make_autosave_form(workgroup_id: int):
     return {
         "reactionName": "test reaction name",
         "reactionID": "TW1-001",
         "reactionDescription": "testing routes and services",
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": workgroup_id,
         "workbook": "Test-Workbook",
         "reactionSmiles": "C.CC>>CP.CCP",
         "reactionRXN": exampleRXN(),
@@ -187,9 +187,9 @@ def exampleRXN():
             M  END"""
 
 
-def make_polymer_save_form():
+def make_polymer_save_form(workgroup_id: int):
     return {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": workgroup_id,
         "workbook": "Test-Workbook",
         "reactionID": "TW1-001",
         "reactionType": "POLYMER",

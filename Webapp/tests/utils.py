@@ -1,5 +1,6 @@
 from typing import Dict, List, Optional
 
+from flask import Flask
 from flask.testing import FlaskClient
 from sources import models, services
 from sources.extensions import db
@@ -42,6 +43,22 @@ def main_test_person() -> models.Person:
         .filter(models.User.username == "test_username")
         .one()
     )
+
+
+def main_workgroup_id(app: Flask, name: str = "Test-Workgroup") -> int:
+    """
+    The id of a workgroup from tests/populate_database.py, where names are
+    unique, for request data: the app finds workgroups by id.
+
+    Args:
+        app: The Flask application.
+        name: The workgroup's name.
+
+    Returns:
+        The workgroup's id.
+    """
+    with app.app_context():
+        return services.workgroup.from_name(name).id
 
 
 def assert_expected_values(actual_data: Dict, expected_data: Dict):

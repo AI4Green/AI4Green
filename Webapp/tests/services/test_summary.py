@@ -1,14 +1,14 @@
 from flask import Flask
 from flask.testing import FlaskClient
 from sources import services
-from tests.utils import login
+from tests.utils import login, main_workgroup_id
 
 
 def test_summary(client: FlaskClient):
     """Tests the response when loading the summary table for a workbook reaction"""
     login(client)
     # Define form data to send in the request
-    form_data = make_workbook_summary_form()
+    form_data = make_workbook_summary_form(main_workgroup_id(client.application))
     # Send a POST request to the route with the form data and confirm response
     response = client.post("/_summary", data=form_data)
     assert response.status_code == 200
@@ -107,7 +107,7 @@ def make_tutorial_summary_form():
     return summary_form
 
 
-def make_workbook_summary_form():
+def make_workbook_summary_form(workgroup_id: int):
     """All the fields that are sent from JS to /_summary endpoint"""
     summary_form = make_default_summary_form()
     summary_form.update(
@@ -117,7 +117,7 @@ def make_workbook_summary_form():
             "reactionDescription": "testing routes and services",
             "demo": "not demo",
             "tutorial": "no",
-            "workgroup": "Test-Workgroup",
+            "workgroup_id": workgroup_id,
             "workbook": "Test-Workbook",
         }
     )

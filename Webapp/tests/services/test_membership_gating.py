@@ -104,7 +104,7 @@ def _new_reaction(client: FlaskClient, data: Dict[str, Any], name: str):
     return client.post(
         "/new_reaction",
         data={
-            "workgroup": data["workgroup"],
+            "workgroup_id": data["workgroup_id"],
             "workbook": data["workbook"],
             "reactionName": name,
             "reactionID": "GTB-002",

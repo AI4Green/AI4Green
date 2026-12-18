@@ -10,7 +10,7 @@ from test_reaction_table import (
     assert_reaction_table_response_for_test_compounds,
     make_url,
 )
-from tests.utils import login
+from tests.utils import login, main_workgroup_id
 
 
 def test_clone_reaction(app: Flask, client: FlaskClient, mocker: MockFixture):
@@ -28,7 +28,7 @@ def test_clone_reaction(app: Flask, client: FlaskClient, mocker: MockFixture):
             data={
                 "reactionName": "Test Clone",
                 "workbook": reaction.workbook.name,
-                "workgroup": reaction.workbook.WorkGroup.name,
+                "workgroup_id": reaction.workbook.WorkGroup.id,
                 "newReactionID": "TW1-003",
             },
         )
@@ -66,7 +66,7 @@ def test_image_list(client: FlaskClient):
     # Define form data to send in the request
     images = ["a", "b"]
     form_data = {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": main_workgroup_id(client.application),
         "workbook": "Test-Workbook",
         "images": json.dumps(images),
         "sortCriteria": "AZ",
@@ -79,7 +79,7 @@ def test_image_list(client: FlaskClient):
 
     # Define form data to send in the request
     form_data = {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": main_workgroup_id(client.application),
         "workbook": "Test-Workbook",
         "sortCriteria": "AZ",
     }
