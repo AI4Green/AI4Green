@@ -4,10 +4,11 @@ from typing import Dict, List, Optional, Union
 import pytz
 from flask import request
 from flask_login import current_user
+from sqlalchemy import func, update
+
 from sources import models, services
 from sources.auxiliary import abort_if_user_not_in_workbook
 from sources.extensions import db
-from sqlalchemy import func, update
 
 # flake8: noqa # need to silence flake8 for the html block
 
@@ -682,17 +683,17 @@ def get_reaction_details(reaction):
 
 
 def get_from_names(
-    workgroup_name: str, workbook_name: str, reaction_id: str
+    workgroup: "services.workgroup.WorkGroupRef", workbook_name: str, reaction_id: str
 ) -> Union[models.Reaction, None]:
     """
-    Gets a reaction from the names the reaction page sends, if the current user
-    is a member of its workbook.
+    Gets a reaction from its workgroup and the names the reaction page sends, if
+    the current user is a member of its workbook.
 
     Unlike get_current_from_request_*, this doesn't abort, so JSON API routes can
     return their own 404.
 
     Args:
-        workgroup_name: The workgroup name.
+        workgroup: The workgroup, or its name.
         workbook_name: The workbook name.
         reaction_id: The reaction code, in format WB1-001.
 
@@ -700,7 +701,7 @@ def get_from_names(
         The reaction, or None if it doesn't exist or the user isn't a member.
     """
     workbook = services.workbook.get_workbook_from_group_book_name_combination(
-        workgroup_name, workbook_name
+        workgroup, workbook_name
     )
     if workbook is None or not services.workbook.is_member(workbook):
         return None
