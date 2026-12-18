@@ -54,26 +54,26 @@ const optionalNumber = (value) => (value === "" ? null : Number(value));
  * them, so it can be used in that workbook's reactions too). Opened from the
  * compound lookup when a CAS number has no match; shown on top of Add stock.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup adding the compound.
+ * @param {number} props.workgroupId The workgroup adding the compound.
  * @param {object[]} props.workbooks The workgroup's workbooks, as `{ id, name }`.
  * @param {string} props.cas The CAS number that wasn't found, to start from.
  * @param {(compound: object) => void} props.onCreated Called with the new compound.
  * @param {() => void} props.onClose Closes the modal.
  */
 export const NewCompoundModal = ({
-  workgroupName,
+  workgroupId,
   workbooks,
   cas,
   onCreated,
   onClose,
 }) => {
   const { inventory } = useBackendApi();
-  const { run, isLoading, error } = useInventoryAction(workgroupName);
+  const { run, isLoading, error } = useInventoryAction(workgroupId);
 
   const handleSubmit = async (values) => {
     let created = null;
     const ok = await run(async () => {
-      created = await inventory.addNovelCompound(workgroupName, {
+      created = await inventory.addNovelCompound(workgroupId, {
         workbookId: Number(values.workbookId),
         name: values.name.trim(),
         cas: values.cas.trim(),

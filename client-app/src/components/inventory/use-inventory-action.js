@@ -54,7 +54,7 @@ export const describeError = async (error) => {
  * Runs an inventory write for a modal: tracks the busy state, refreshes the
  * workgroup's inventory and shows a success toast when it works, and keeps
  * an error message for the modal to show when it doesn't.
- * @param {string} workgroupName The workgroup the inventory belongs to.
+ * @param {number} workgroupId The workgroup the inventory belongs to.
  * @returns {{
  *   run: (request: () => Promise<unknown>, successTitle: string) => Promise<boolean>,
  *   isLoading: boolean,
@@ -62,8 +62,8 @@ export const describeError = async (error) => {
  *   clearError: () => void,
  * }} `run` resolves to true if the request succeeded.
  */
-export const useInventoryAction = (workgroupName) => {
-  const { mutate } = useWorkgroupInventory(workgroupName);
+export const useInventoryAction = (workgroupId) => {
+  const { mutate } = useWorkgroupInventory(workgroupId);
   const toast = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);

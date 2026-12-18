@@ -216,14 +216,14 @@ const PreviewResult = ({ result }) => {
  * sees what will happen; nothing is saved until they confirm, and then only
  * if every row is valid.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup to import into.
+ * @param {number} props.workgroupId The workgroup to import into.
  * @param {object[]} props.workbooks The user's workbooks, as `{ id, name }`,
  *   for compounds that aren't in the database.
  * @param {() => void} props.onClose Closes the modal.
  */
-export const ImportModal = ({ workgroupName, workbooks, onClose }) => {
+export const ImportModal = ({ workgroupId, workbooks, onClose }) => {
   const { inventory } = useBackendApi();
-  const { mutate } = useWorkgroupInventory(workgroupName);
+  const { mutate } = useWorkgroupInventory(workgroupId);
   const toast = useToast();
   const [file, setFile] = useState(null);
   const [workbookId, setWorkbookId] = useState(
@@ -264,7 +264,7 @@ export const ImportModal = ({ workgroupName, workbooks, onClose }) => {
     }
     setIsLoading(true);
     try {
-      setResult(await inventory.previewImport(workgroupName, file, workbookId));
+      setResult(await inventory.previewImport(workgroupId, file, workbookId));
     } catch (e) {
       console.error(e);
       setError(await describeError(e));
@@ -278,7 +278,7 @@ export const ImportModal = ({ workgroupName, workbooks, onClose }) => {
     setError(null);
     try {
       const imported = await inventory.importInventory(
-        workgroupName,
+        workgroupId,
         file,
         workbookId,
       );

@@ -9,10 +9,10 @@ import { attachmentFileName, downloadBlob } from "./utils.jsx";
 /**
  * Downloads the inventory for an external audit, as a zip of CSV files.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup whose inventory to export.
+ * @param {number} props.workgroupId The workgroup whose inventory to export.
  * @param {() => void} props.onClose Called when the modal closes.
  */
-export function ExportModal({ workgroupName, onClose }) {
+export function ExportModal({ workgroupId, onClose }) {
   const { inventory: inventoryApi } = useBackendApi();
   const toast = useToast();
   const [includeArchived, setIncludeArchived] = useState(false);
@@ -23,7 +23,7 @@ export function ExportModal({ workgroupName, onClose }) {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await inventoryApi.exportInventory(workgroupName, {
+      const response = await inventoryApi.exportInventory(workgroupId, {
         includeArchived,
       });
       const fileName = attachmentFileName(

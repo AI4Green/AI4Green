@@ -27,7 +27,7 @@ export const STRUCTURE_SEARCH_ROLES = [
 
 /**
  * The user's workgroups and the workbooks they belong to, for the search
- * filters: `{ workgroups: [{ name, workbooks: [name] }] }`.
+ * filters: `{ workgroups: [{ id, name, workbooks: [name] }] }`.
  */
 export const useSearchWorkgroups = () => {
   const { apiFetcher } = useBackendApi();
@@ -40,7 +40,7 @@ export const getSearchApi = ({ api }) => ({
    * Search the user's reactions. Every field is optional, but at least one of
    * keyword, reagent, dateFrom, dateTo or structure is needed.
    * @param {{
-   *   workgroup?: string, workbook?: string, keyword?: string,
+   *   workgroupId?: number, workbook?: string, keyword?: string,
    *   reagent?: string, dateFrom?: string, dateTo?: string,
    *   structure?: { smiles: string, mode: "exact" | "substructure",
    *                 roles: string[] }

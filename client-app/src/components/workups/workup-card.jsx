@@ -95,20 +95,20 @@ const AddStepMenu = ({ category, stepTypes, onAdd, isLoading }) => {
  * The workup or purification card on the reaction page: the reaction's steps,
  * an "Add step" menu, and saving or using workbook templates.
  * @param {{
- *   workgroup: string,
+ *   workgroupId: number,
  *   workbook: string,
  *   reaction: string,
  *   category: "WORKUP" | "PURIFICATION",
  * }} props
  */
-export const WorkupCard = ({ workgroup, workbook, reaction, category }) => {
+export const WorkupCard = ({ workgroupId, workbook, reaction, category }) => {
   const reactionNames = useMemo(
-    () => ({ workgroup, workbook, reaction }),
-    [workgroup, workbook, reaction],
+    () => ({ workgroupId, workbook, reaction }),
+    [workgroupId, workbook, reaction],
   );
   const workbookNames = useMemo(
-    () => ({ workgroup, workbook }),
-    [workgroup, workbook],
+    () => ({ workgroupId, workbook }),
+    [workgroupId, workbook],
   );
   const typeLabel = CATEGORY_LABELS[category];
 

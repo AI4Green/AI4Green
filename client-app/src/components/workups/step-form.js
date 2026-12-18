@@ -9,7 +9,7 @@ import { createContext, useContext } from "react";
  *   values, setValue(key, value),                    // settings (WorkupStep.data)
  *   temperature, setTemperature(value),              // °C, as typed
  *   materials, setMaterials(updater),                // material rows
- *   workbookNames: { workgroup, workbook },          // for the lookups
+ *   workbookNames: { workgroupId, workbook },        // for the lookups
  *   isDisabled,
  * }
  */

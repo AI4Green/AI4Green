@@ -177,11 +177,11 @@ const LookupResult = ({ lookup, onSelect, onSearch, onAddNew }) => {
 /**
  * The compound field of the Add stock form.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup adding stock.
+ * @param {number} props.workgroupId The workgroup adding stock.
  * @param {object[]} props.compounds The workgroup's WorkgroupCompounds.
  * @param {(cas: string) => void} props.onAddNew Opens the new compound form.
  */
-export const CompoundLookup = ({ workgroupName, compounds, onAddNew }) => {
+export const CompoundLookup = ({ workgroupId, compounds, onAddNew }) => {
   const { inventory } = useBackendApi();
   const { values, setFieldValue } = useFormikContext();
   const [field, meta, helpers] = useField("compound");
@@ -215,7 +215,7 @@ export const CompoundLookup = ({ workgroupName, compounds, onAddNew }) => {
     setQuery(q);
     setLookup({ state: "loading" });
     try {
-      const result = await inventory.lookupCompound(workgroupName, q);
+      const result = await inventory.lookupCompound(workgroupId, q);
       if (searchId !== latestSearch.current) return;
       setLookup(
         result.status === "found"

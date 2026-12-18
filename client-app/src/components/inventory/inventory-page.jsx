@@ -46,7 +46,7 @@ const SourceToggle = ({ source, onChange }) => (
 );
 
 /**
- * Workgroup inventory page, routed at /inventory/:workgroupName.
+ * Workgroup inventory page, routed at /inventory/:workgroupId.
  * Shows the AI4Green inventory, or, when the server has ChemInventory set up,
  * a search of the workgroup's ChemInventory stock.
  * Loading the AI4Green inventory is handled by the surrounding Suspense
@@ -54,15 +54,15 @@ const SourceToggle = ({ source, onChange }) => (
  * the page up.
  */
 export default function InventoryPage() {
-  const { workgroupName } = useParams();
-  const { data: inventory } = useWorkgroupInventory(workgroupName);
+  const workgroupId = Number(useParams().workgroupId);
+  const { data: inventory } = useWorkgroupInventory(workgroupId);
   const data = inventory.compounds;
   // Only principal investigators and senior researchers can change stock. The
   // backend enforces this too; here it just hides actions that would fail.
   const { canEdit } = inventory.permissions;
 
   const { data: connection, mutate: mutateConnection } =
-    useChemInventoryConnection(workgroupName);
+    useChemInventoryConnection(workgroupId);
   const showSourceToggle = Boolean(connection?.available);
   const [source, setSource] = useState(SOURCES.ai4green);
   const isChemInventory = showSourceToggle && source === SOURCES.chemInventory;
@@ -96,7 +96,7 @@ export default function InventoryPage() {
 
   // props shared by the modals and drawer for a single container
   const itemDialogProps = dialog?.item && {
-    workgroupName,
+    workgroupId,
     item: dialog.item,
     compound: dialog.wc.compound,
     onClose: closeDialog,
@@ -104,7 +104,7 @@ export default function InventoryPage() {
 
   return (
     <InvPage
-      breadcrumb={`Workgroups / ${workgroupName}`}
+      breadcrumb={`Workgroups / ${inventory.workgroup}`}
       title="Inventory"
       actions={
         isChemInventory ? (
@@ -139,14 +139,14 @@ export default function InventoryPage() {
         <ChemInventoryView
           // a new connection may search a different inventory, so start afresh
           key={connection.connectedAt ?? "not-connected"}
-          workgroupName={workgroupName}
+          workgroupId={workgroupId}
           connection={connection}
           onOpenSettings={handleOpenChemInventorySettings}
         />
       ) : (
         <InventoryBrowser
           key="ai4green"
-          workgroupName={workgroupName}
+          workgroupId={workgroupId}
           compounds={data}
           canEdit={canEdit}
           onItemAction={handleItemAction}
@@ -162,7 +162,7 @@ export default function InventoryPage() {
       {dialog?.type === "history" && <HistoryDrawer {...itemDialogProps} />}
       {(dialog?.type === "addContainer" || dialog?.type === "addStock") && (
         <AddStockModal
-          workgroupName={workgroupName}
+          workgroupId={workgroupId}
           compounds={data}
           locations={inventory.locations}
           workbooks={inventory.workbooks}
@@ -172,17 +172,17 @@ export default function InventoryPage() {
       )}
       {dialog?.type === "import" && (
         <ImportModal
-          workgroupName={workgroupName}
+          workgroupId={workgroupId}
           workbooks={inventory.workbooks}
           onClose={closeDialog}
         />
       )}
       {dialog?.type === "export" && (
-        <ExportModal workgroupName={workgroupName} onClose={closeDialog} />
+        <ExportModal workgroupId={workgroupId} onClose={closeDialog} />
       )}
       {dialog?.type === "chemInventory" && connection && (
         <ChemInventoryModal
-          workgroupName={workgroupName}
+          workgroupId={workgroupId}
           connection={connection}
           onChanged={handleChemInventoryChanged}
           onClose={closeDialog}

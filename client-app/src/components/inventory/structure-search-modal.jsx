@@ -11,14 +11,14 @@ import { describeError } from "./use-inventory-action.js";
  * Draw a structure and find the workgroup's compounds that match it, exactly
  * or as a substructure. Only reads data, so any member can use it.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup whose inventory is searched.
+ * @param {number} props.workgroupId The workgroup whose inventory is searched.
  * @param {"exact" | "substructure"} [props.initialMode] The mode to start with.
  * @param {(match: { ids: Set<number>, mode: string }) => void} props.onApply
  *   Called with the matching compound ids.
  * @param {() => void} props.onClose Closes the modal.
  */
 export const StructureSearchModal = ({
-  workgroupName,
+  workgroupId,
   initialMode = "substructure",
   onApply,
   onClose,
@@ -40,7 +40,7 @@ export const StructureSearchModal = ({
     setIsLoading(true);
     try {
       const { workgroupCompoundIds } = await inventory.structureSearch(
-        workgroupName,
+        workgroupId,
         { smiles, mode },
       );
       onApply({ ids: new Set(workgroupCompoundIds), mode });

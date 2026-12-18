@@ -11,15 +11,13 @@ import useSWR from "swr";
  * which a cross-site HTML form can't, so the backend refuses anything else.
  */
 
-/** Builds the base path for one reaction, encoding each name for the URL. */
-const reactionPath = ({ workgroup, workbook, reaction }) =>
-  `workups/${encodeURIComponent(workgroup)}/${encodeURIComponent(
-    workbook,
-  )}/${encodeURIComponent(reaction)}`;
+/** Builds the base path for one workbook, encoding each name for the URL. */
+const workbookPath = ({ workgroupId, workbook }) =>
+  `workups/${safeId(workgroupId)}/${encodeURIComponent(workbook)}`;
 
-/** Builds the base path for one workbook. */
-const workbookPath = ({ workgroup, workbook }) =>
-  `workups/${encodeURIComponent(workgroup)}/${encodeURIComponent(workbook)}`;
+/** Builds the base path for one reaction. */
+const reactionPath = ({ workgroupId, workbook, reaction }) =>
+  `${workbookPath({ workgroupId, workbook })}/${encodeURIComponent(reaction)}`;
 
 /** Builds the path for a workbook's workup templates. */
 const templatesPath = (workbookNames) =>
@@ -28,7 +26,7 @@ const templatesPath = (workbookNames) =>
 /**
  * Checks an id is a positive integer before it goes into a URL, so a bad value
  * can't point the request at a different API route.
- * @param {*} id A step or template id.
+ * @param {*} id A workgroup, step or template id.
  * @returns {number} The id.
  * @throws {TypeError} If the id isn't a positive integer.
  */
@@ -50,7 +48,7 @@ export const workupFetchKeys = {
 
 /**
  * Workup write actions, added to the backend API context as `workups`.
- * `reactionNames` is `{ workgroup, workbook, reaction }` (the reaction code).
+ * `reactionNames` is `{ workgroupId, workbook, reaction }` (the reaction code).
  */
 export const getWorkupApi = ({ api }) => ({
   /** Add an empty step to the end of a category. Resolves to the new step. */
@@ -136,7 +134,7 @@ export const useStepDefinitions = () => {
 
 /**
  * Get a reaction's steps for one category: `{ category, canEdit, steps }`.
- * @param {{ workgroup: string, workbook: string, reaction: string }} reactionNames
+ * @param {{ workgroupId: number, workbook: string, reaction: string }} reactionNames
  * @param {"WORKUP" | "PURIFICATION"} category
  */
 export const useWorkupSteps = (reactionNames, category) => {
@@ -149,7 +147,7 @@ export const useWorkupSteps = (reactionNames, category) => {
 /**
  * Get a workbook's workup templates of one category. Each has `id`, `name`,
  * `description`, `steps` (step types in order), `creator` and `canDelete`.
- * @param {{ workgroup: string, workbook: string }} workbookNames
+ * @param {{ workgroupId: number, workbook: string }} workbookNames
  * @param {"WORKUP" | "PURIFICATION"} category
  */
 export const useWorkupTemplates = (workbookNames, category) => {
@@ -167,7 +165,7 @@ export const useWorkupTemplates = (workbookNames, category) => {
  * Get the workbook's solvent list for the coloured solvent picker:
  * `{ solvents: [{ name, flag, compoundId, novelCompoundId, solventName }],
  * colours }`, where `colours` are the user's CHEM21 colours.
- * @param {{ workgroup: string, workbook: string }} workbookNames
+ * @param {{ workgroupId: number, workbook: string }} workbookNames
  */
 export const useWorkupSolvents = (workbookNames) => {
   const { apiFetcher } = useBackendApi();

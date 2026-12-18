@@ -38,19 +38,19 @@ const buildSchema = (locations, current) => {
 /**
  * Add a storage location, or edit one when `location` is passed.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup the location belongs to.
+ * @param {number} props.workgroupId The workgroup the location belongs to.
  * @param {object[]} props.locations The workgroup's locations.
  * @param {object} [props.location] The location to edit.
  * @param {() => void} props.onClose Closes the modal.
  */
 export const LocationFormModal = ({
-  workgroupName,
+  workgroupId,
   locations,
   location,
   onClose,
 }) => {
   const { inventory } = useBackendApi();
-  const { run, isLoading, error } = useInventoryAction(workgroupName);
+  const { run, isLoading, error } = useInventoryAction(workgroupId);
   const isEdit = Boolean(location);
 
   const handleSubmit = async (values) => {
@@ -61,8 +61,8 @@ export const LocationFormModal = ({
     const ok = await run(
       () =>
         isEdit
-          ? inventory.editLocation(workgroupName, location.id, payload)
-          : inventory.addLocation(workgroupName, payload),
+          ? inventory.editLocation(workgroupId, location.id, payload)
+          : inventory.addLocation(workgroupId, payload),
       isEdit ? "Location updated" : "Location added",
     );
     if (ok) onClose();
@@ -109,25 +109,24 @@ export const LocationFormModal = ({
  * Confirm archiving or restoring a location. A location that still holds
  * containers can't be archived, so the modal explains that instead.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup the location belongs to.
+ * @param {number} props.workgroupId The workgroup the location belongs to.
  * @param {object} props.location The location to archive or restore.
  * @param {number} props.containerCount Active containers in the location.
  * @param {() => void} props.onClose Closes the modal.
  */
 export const ArchiveLocationModal = ({
-  workgroupName,
+  workgroupId,
   location,
   containerCount,
   onClose,
 }) => {
   const { inventory } = useBackendApi();
-  const { run, isLoading, error } = useInventoryAction(workgroupName);
+  const { run, isLoading, error } = useInventoryAction(workgroupId);
   const isRestore = location.isArchived;
 
   const handleConfirm = async () => {
     const ok = await run(
-      () =>
-        inventory.setLocationArchived(workgroupName, location.id, !isRestore),
+      () => inventory.setLocationArchived(workgroupId, location.id, !isRestore),
       isRestore ? "Location restored" : "Location archived",
     );
     if (ok) onClose();
