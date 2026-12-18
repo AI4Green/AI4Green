@@ -33,13 +33,13 @@ def get(primary_key: int) -> models.WorkBook:
 
 
 def get_workbooks_from_user_group_combination(
-    workgroup: "services.workgroup.WorkGroupRef",
+    workgroup: models.WorkGroup,
 ) -> List[models.WorkBook]:
     """
     gets list of workbook objects from user and workbook
 
     Args:
-        workgroup: the workgroup to search, or its name
+        workgroup: the workgroup to search
         user: flask_login.current_user, current user to retrieve workbooks for
 
     Returns:
@@ -58,12 +58,12 @@ def get_workbooks_from_user_group_combination(
 
 
 def get_workbook_from_group_book_name_combination(
-    workgroup_name: "services.workgroup.WorkGroupRef", workbook_name: str
+    workgroup_name: models.WorkGroup, workbook_name: str
 ) -> Optional[models.WorkBook]:
     """
     Gets the workbook object from the workbook name and the workgroup it belongs to.
     Args:
-        workgroup_name: the workgroup that the workbook belongs to, or its name
+        workgroup_name: the workgroup that the workbook belongs to
         workbook_name: the name of the workbook that we are looking for
 
     Returns:
@@ -101,13 +101,13 @@ def get_newest_reaction_in_workbooks(
 
 
 def workbooks_from_workgroup(
-    workgroup_name: "services.workgroup.WorkGroupRef",
+    workgroup_name: models.WorkGroup,
 ) -> List[models.WorkBook]:
     """
     Get a list of workbooks for a given workgroup, for the current user.
 
     Args:
-        workgroup_name: the workgroup, or its name
+        workgroup_name: the workgroup
 
     Returns:
         List of workbooks

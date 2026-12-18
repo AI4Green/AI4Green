@@ -67,7 +67,7 @@ def can_edit(workgroup: models.WorkGroup) -> bool:
     Returns:
         True for principal investigators and senior researchers.
     """
-    role = services.workgroup.get_user_type(workgroup.name, current_user)
+    role = services.workgroup.get_user_type(workgroup, current_user)
     return role in EDITOR_ROLES
 
 
@@ -233,9 +233,7 @@ def _get_user_novel_compound(
     """
     workbook_ids = [
         wb.id
-        for wb in services.workbook.get_workbooks_from_user_group_combination(
-            workgroup.name
-        )
+        for wb in services.workbook.get_workbooks_from_user_group_combination(workgroup)
     ]
     novel_compound = (
         db.session.query(models.NovelCompound)
@@ -503,7 +501,7 @@ def get_inventory(workgroup: models.WorkGroup) -> Dict[str, Any]:
     ]
     compounds.sort(key=lambda c: c["compound"]["name"].lower())
     workbooks = sorted(
-        services.workbook.get_workbooks_from_user_group_combination(workgroup.name),
+        services.workbook.get_workbooks_from_user_group_combination(workgroup),
         key=lambda wb: wb.name,
     )
 
@@ -1019,9 +1017,7 @@ def _user_novel_compounds_query(workgroup: models.WorkGroup):
     """Novel compounds in the workbooks the user belongs to in this workgroup."""
     workbook_ids = [
         wb.id
-        for wb in services.workbook.get_workbooks_from_user_group_combination(
-            workgroup.name
-        )
+        for wb in services.workbook.get_workbooks_from_user_group_combination(workgroup)
     ]
     return db.session.query(models.NovelCompound).filter(
         models.NovelCompound.workbook.in_(workbook_ids)
@@ -1152,7 +1148,7 @@ def get_user_workbook(workgroup: models.WorkGroup, workbook_id: Any) -> models.W
         (
             wb
             for wb in services.workbook.get_workbooks_from_user_group_combination(
-                workgroup.name
+                workgroup
             )
             if wb.id == workbook_id
         ),

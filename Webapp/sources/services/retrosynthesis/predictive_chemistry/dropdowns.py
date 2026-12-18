@@ -3,7 +3,7 @@ from typing import Dict, List, Optional, Tuple, Union
 from dash import html
 from flask_login import current_user
 from sources import services
-from sources.auxiliary import get_workgroups
+from sources.auxiliary import get_user_workgroups
 
 
 def make_workbooks_dropdown_options() -> Optional[Tuple[List[Dict], int]]:
@@ -14,9 +14,10 @@ def make_workbooks_dropdown_options() -> Optional[Tuple[List[Dict], int]]:
         An integer of the primary key id of the first workbook in the list to act as a default value.
 
     """
-    workgroups = get_workgroups()
+    workgroups = get_user_workgroups()
     workbooks = [
-        services.workbook.workbooks_from_workgroup(wg_name) for wg_name in workgroups
+        services.workbook.workbooks_from_workgroup(workgroup)
+        for workgroup in workgroups
     ]
     # flatten nested lists
     workbooks = [workbook for sublist in workbooks for workbook in sublist]

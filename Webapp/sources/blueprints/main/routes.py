@@ -96,7 +96,7 @@ def load_icons() -> Response:
     """
     selected = request.json.get("input")
     load_type = request.json.get("load_type")
-    # the focused workgroup: its id, or (until AB#258466 is done) its name
+    # the focused workgroup, by its id
     workgroup = services.workgroup.from_request(request.json)
     icon_names = []
     header = None

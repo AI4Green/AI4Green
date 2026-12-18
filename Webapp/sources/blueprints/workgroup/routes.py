@@ -35,7 +35,6 @@ def workgroup(workgroup_id: int, workbook_selected: Optional[str] = None) -> Res
     if not security_member_workgroup(workgroup_selected_obj):
         flash("You do not have permission to view this page")
         return redirect(url_for("main.index"))
-    # the rest of the page still finds workgroups by name (AB#258466)
     workgroup_selected = workgroup_selected_obj.name
 
     workgroups = get_workgroups()
@@ -47,7 +46,7 @@ def workgroup(workgroup_id: int, workbook_selected: Optional[str] = None) -> Res
 
     # get lists of workbooks, and the next reaction id for each workbooks
     workbooks = services.workbook.get_workbooks_from_user_group_combination(
-        workgroup_selected
+        workgroup_selected_obj
     )
 
     workbook_new_reaction_ids_dic = {}

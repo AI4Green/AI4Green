@@ -1,7 +1,11 @@
 from flask import Response, render_template
 from flask_login import login_required
 from flask_wtf import FlaskForm
-from sources.auxiliary import get_notification_number, get_workbooks, get_workgroups
+from sources.auxiliary import (
+    get_notification_number,
+    get_user_workgroups,
+    get_workbooks,
+)
 from wtforms import SelectField, SubmitField
 
 from . import workgroup_membership_summary_bp
@@ -25,24 +29,25 @@ def workgroup_membership_summary() -> Response:
     Returns:
         flask.Response: renders the workgroup membership summary page
     """
-    workgroups = get_workgroups() or ["-select-"]
+    workgroups = {str(workgroup.id): workgroup for workgroup in get_user_workgroups()}
     # create the form
     form = SelectWorkgroupForm()
-    form.workgroups.choices = workgroups
+    form.workgroups.choices = [
+        (workgroup_id, workgroup.name) for workgroup_id, workgroup in workgroups.items()
+    ] or [("", "-select-")]
     # on valid submit
-    if form.validate_on_submit() and form.workgroups.data != "-select-":
-        workbooks = get_workbooks(form.workgroups.data)
+    selected = workgroups.get(form.workgroups.data)
+    if form.validate_on_submit() and selected is not None:
+        workbooks = get_workbooks(selected)
         if not workbooks:
             workbooks.append("You are not a member of any workbooks in this workgroup")
         return render_template(
             "work_structures/workgroup_membership_summary.html",
             form=form,
-            workgroup=form.workgroups.data,
+            workgroup=selected.name,
             workbooks=workbooks,
-            workgroups=workgroups,
         )
     return render_template(
         "work_structures/workgroup_membership_summary.html",
         form=form,
-        workgroups=workgroups,
     )
