@@ -297,7 +297,7 @@ class ELNExportReaction:
             "encodingFormat": "text/html",
             "url": "https://www.ai4green.app"
             + quote(
-                f"/{self.reaction.workbook.WorkGroup.name}/{self.reaction.workbook.name}/{self.reaction.reaction_id}/no"
+                f"/sketcher/{self.reaction.workbook.WorkGroup.id}/{self.reaction.workbook.name}/{self.reaction.reaction_id}/no"
             ),
             # may remove no in future
         }
