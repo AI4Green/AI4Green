@@ -329,7 +329,6 @@ def manage_workbook_request(
 def join_workbook(workgroup_id: int) -> Response:
     # TODO - is this function deprecated?
     wg = services.workgroup.get_or_404(workgroup_id)
-    workgroup = wg.name
     workgroups = get_workgroups()
     notification_number = get_notification_number()
 
@@ -384,7 +383,7 @@ def join_workbook(workgroup_id: int) -> Response:
             [person],
             "New Workbook Membership Request",
             "active",
-            workgroup,
+            wg,
             WB=workbook,
         ):
             flash(
@@ -400,7 +399,7 @@ def join_workbook(workgroup_id: int) -> Response:
                 time=datetime.now(),
                 status="active",
                 wb=workbook,
-                wg=workgroup,
+                workgroup_id=wg.id,
             )
             services.email_services.send_notification(p)
             db.session.add(notification)
@@ -430,27 +429,26 @@ def join_workbook(workgroup_id: int) -> Response:
 
 
 @manage_workbook_bp.route(
-    "/manage_workbook/go_to_workbook/<workbook>/<workgroup>", methods=["GET", "POST"]
+    "/manage_workbook/go_to_workbook/<int:workgroup_id>/<workbook>",
+    methods=["GET", "POST"],
 )
 @login_required
 @manage_workbook_bp.doc(security="sessionAuth")
-def go_to_workgroup(workbook: str, workgroup: str) -> Response:
+def go_to_workgroup(workgroup_id: int, workbook: str) -> Response:
     """
     Redirects to the workbook management page from a notification
 
     Args:
-        workbook: the workbook to manage
-        workgroup: the workgroup the workbook belongs to
+        workgroup_id: the id of the workgroup the workbook belongs to
+        workbook: the name of the workbook to manage
 
     Returns:
         flask.Response: A redirect to the workbook management page
     """
-    # notifications still name the workgroup and workbook (AB#258668)
     wb = (
         db.session.query(models.WorkBook)
         .filter(models.WorkBook.name == workbook)
-        .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup)
+        .filter(models.WorkBook.group == workgroup_id)
         .first()
     )
     if wb is None:

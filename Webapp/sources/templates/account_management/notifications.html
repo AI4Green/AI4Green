@@ -13,15 +13,15 @@
     <div id="notification{{ loop.index }}" class="alert alert-primary alert-dismissible fade show" role="alert">
         <h4 class="alert-heading">{{ notification.type }}</h4>
         <p>{{ notification.info | safe }}</p>
-        {% if notification.wb %}
-        <a id="wb{{ loop.index }}" href='/manage_workbook/go_to_workbook/{{ notification.wb }}/{{ notification.wg }}' class="btn btn-primary">See Request</a>
+        {% if notification.wb and notification.workgroup_id %}
+        <a id="wb{{ loop.index }}" href="{{ url_for('manage_workbook.go_to_workgroup', workgroup_id=notification.workgroup_id, workbook=notification.wb) }}" class="btn btn-primary">See Request</a>
 
-        {% elif notification.wg %}
+        {% elif notification.workgroup_id %}
             {% if notification.wg_request == "added" %}
             <a id="wg" href='/join_workgroup_response/{{ notification.id }}/accept' class="btn btn-success">Accept</a>
             <a id="deny-{{ loop.index }}" href='/join_workgroup_response/{{ notification.id }}/deny' class="btn btn-danger">Deny</a>
             {% else %}
-                <a id="wg{{ loop.index }}" href='/manage_workgroup/go_to_workgroup/{{ notification.wg }}' class="btn btn-primary">See Request</a>
+                <a id="wg{{ loop.index }}" href="{{ url_for('manage_workgroup.go_to_workgroup', workgroup_id=notification.workgroup_id) }}" class="btn btn-primary">See Request</a>
             {% endif %}
         {% endif %}
         <hr>

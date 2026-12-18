@@ -16,6 +16,12 @@ class Notification(Model):
     info = db.Column(db.Text, nullable=False)
     time = db.Column(db.DateTime, nullable=False)
     status = db.Column(db.Text, nullable=False)
-    wg = db.Column(db.Text, nullable=False, default="")
+    # the workgroup a request or invitation is about, if any; its link uses the id
+    workgroup_id = db.Column(
+        db.ForeignKey("WorkGroup.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    # the workbook's name, within workgroup_id, for workbook membership requests
     wb = db.Column(db.Text, nullable=False, default="")
     wg_request = db.Column(db.Text, nullable=False, default="")
+
+    workgroup = db.relationship("WorkGroup")
