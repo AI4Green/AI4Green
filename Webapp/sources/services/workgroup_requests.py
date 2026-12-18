@@ -401,7 +401,6 @@ def _notify(
             info=info,
             time=datetime.now(),
             status=ACTIVE,
-            wg="",
             wb="",
             wg_request=wg_request,
         )

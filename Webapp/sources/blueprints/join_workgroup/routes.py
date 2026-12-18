@@ -76,7 +76,7 @@ def join_workgroup(workgroup_id: int) -> Response:
             + ", of which you are Principal Investigator.",
             time=datetime.now(),
             status="active",
-            wg=wg.name,
+            workgroup_id=wg.id,
             wb="",
             wg_request="",
         )
@@ -104,6 +104,7 @@ def join_workgroup(workgroup_id: int) -> Response:
 @join_workgroup_bp.route(
     "/join_workgroup_response/<notification>/<decision>", methods=["GET", "POST"]
 )
+@login_required
 def join_workgroup_response(notification=None, decision=None):
     """
     Accept or reject a request by a user to join the workgroup
@@ -115,15 +116,19 @@ def join_workgroup_response(notification=None, decision=None):
         flask.Response: A redirect to the home page with a message indicating whether the request was successful.
     """
     if notification:
+        person = services.person.from_current_user_email()
         notification = (
             db.session.query(models.Notification)
             .filter(models.Notification.id == notification)
+            .filter(models.Notification.person == person.id)
             .first()
         )
+        workgroup = notification.workgroup if notification else None
+        if workgroup is None:
+            flash("This invitation is no longer valid.")
+            return redirect(url_for("main.index"))
 
         make_objects_inactive([notification])
-
-        workgroup = services.workgroup.from_name(notification.wg)
 
         wg_request = (
             db.session.query(models.WGStatusRequest)
@@ -135,10 +140,13 @@ def join_workgroup_response(notification=None, decision=None):
             .filter(models.WorkGroup.id == workgroup.id)
             .first()
         )
+        if wg_request is None:
+            db.session.rollback()
+            flash("This invitation is no longer valid.")
+            return redirect(url_for("main.index"))
         make_objects_inactive([wg_request])
 
         if decision == "accept":
-            person = services.person.from_current_user_email()
             refusal = services.workgroup_requests.join_refusal(person, workgroup)
             if refusal:
                 # keep the invitation open so they can accept once they've joined

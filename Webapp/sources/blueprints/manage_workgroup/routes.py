@@ -220,7 +220,7 @@ def status_request(user_type: str, new_role: str, workgroup_id: int) -> Response
     person = services.person.from_current_user_email()
 
     if services.notifications.duplicate_notification_check(
-        [person], "New Workgroup Role Reassignment Request", "active", wg.name
+        [person], "New Workgroup Role Reassignment Request", "active", wg
     ):
         flash(
             "You have already submitted a request for this workgroup. You will receive a notification "
@@ -236,7 +236,7 @@ def status_request(user_type: str, new_role: str, workgroup_id: int) -> Response
             info=f"You have a new request from a member to change their role in Workgroup, {workgroup}, of which you are Principal Investigator.",
             time=datetime.now(),
             status="active",
-            wg=wg.name,
+            workgroup_id=wg.id,
         )
         db.session.add(notification)
         db.session.commit()  # needed to get the notification id.
@@ -351,20 +351,20 @@ def change_status_from_request(
 
 
 @manage_workgroup_bp.route(
-    "/manage_workgroup/go_to_workgroup/<workgroup>", methods=["GET", "POST"]
+    "/manage_workgroup/go_to_workgroup/<int:workgroup_id>", methods=["GET", "POST"]
 )
 @login_required
 @manage_workgroup_bp.doc(security="sessionAuth")
-def go_to_workgroup(workgroup: str) -> Response:
+def go_to_workgroup(workgroup_id: int) -> Response:
     """
     Redirects the user to the workgroup management page from a notification
     Args:
-        workgroup: the workgroup name, which notifications still hold (AB#258668)
+        workgroup_id: the workgroup's id
 
     Returns:
         Redirect to the workgroup management page
     """
-    wg = services.workgroup.from_name(workgroup)
+    wg = services.workgroup.from_id(workgroup_id)
     if wg is None:
         flash("This Workgroup does not exist.")
         return redirect(url_for("main.index"))
