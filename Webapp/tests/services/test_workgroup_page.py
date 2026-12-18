@@ -74,9 +74,11 @@ def test_pis_manage_the_workgroup_by_id(app: Flask, client: FlaskClient):
     assert client.get(f"/manage_workgroup/{workgroup_id}/yes").status_code == 200
     # the old URL that named the workgroup no longer exists
     assert client.get("/manage_workgroup/Test-Workgroup").status_code == 404
-    # notifications still name the workgroup, and lead to the id URL
-    response = client.get("/manage_workgroup/go_to_workgroup/Test-Workgroup")
+    # notifications link by id too
+    response = client.get(f"/manage_workgroup/go_to_workgroup/{workgroup_id}")
     assert response.location == f"/manage_workgroup/{workgroup_id}/yes"
+    old_url = "/manage_workgroup/go_to_workgroup/Test-Workgroup"
+    assert client.get(old_url).status_code == 404
 
 
 def _qr_token(app: Flask, claims: dict) -> str:
@@ -168,11 +170,13 @@ def test_workbooks_are_managed_and_created_by_workgroup_id(
         "/join_workbook/Test-Workgroup",
     ):
         assert client.get(old_url).status_code == 404, old_url
-    # notifications still name the workgroup and workbook, and lead to id URLs
+    # notifications link by the workgroup's id and the workbook's name
     response = client.get(
-        "/manage_workbook/go_to_workbook/Test-Workbook/Test-Workgroup"
+        f"/manage_workbook/go_to_workbook/{workgroup_id}/Test-Workbook"
     )
     assert response.location == f"/manage_workbook/{workgroup_id}/yes/{workbook_id}"
+    old_url = "/manage_workbook/go_to_workbook/Test-Workbook/Test-Workgroup"
+    assert client.get(old_url).status_code == 404
 
 
 def test_a_workbook_is_managed_only_through_its_own_workgroup(
