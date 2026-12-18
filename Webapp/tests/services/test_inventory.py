@@ -12,11 +12,12 @@ Sets up its own workgroups so it doesn't affect other test modules:
 import csv
 import io
 import zipfile
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+
 from sources import models
 from sources.extensions import db
 from tests.populate_database import add_test_user
@@ -24,8 +25,9 @@ from tests.utils import add_workgroup, login, main_test_person
 
 WORKGROUP = "Inventory-Workgroup"
 OTHER_WORKGROUP = "Inventory-Other"
-BASE = f"/api/inventory/{WORKGROUP}"
-OTHER_BASE = f"/api/inventory/{OTHER_WORKGROUP}"
+# set by the module's setup fixture, once the workgroups exist and have ids
+BASE = ""
+OTHER_BASE = ""
 
 # password shared by this module's users
 PASSWORD = "inv_pw"
@@ -35,7 +37,7 @@ COMPOUND_CAS = "123-45-5"
 COMPOUND_NAME = "Testoic Acid"
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="module", autouse=True)
 def inventory_setup(app: Flask) -> Dict[str, int]:
     """
     Creates the users, workgroups and workbook for these tests.
@@ -43,6 +45,7 @@ def inventory_setup(app: Flask) -> Dict[str, int]:
     Returns:
         Ids the tests need: the main workbook's id.
     """
+    global BASE, OTHER_BASE
     with app.app_context():
         pi = main_test_person()
         senior = add_test_user(
@@ -61,7 +64,11 @@ def inventory_setup(app: Flask) -> Dict[str, int]:
             senior_researcher=[senior],
             standard_member=[member],
         )
-        add_workgroup(OTHER_WORKGROUP, principal_investigator=[outsider])
+        other_workgroup = add_workgroup(
+            OTHER_WORKGROUP, principal_investigator=[outsider]
+        )
+        BASE = f"/api/inventory/{workgroup.id}"
+        OTHER_BASE = f"/api/inventory/{other_workgroup.id}"
         # no shared helper for workbooks yet; mirrors tests/populate_database.py
         workbook = models.WorkBook.create(
             name="Inventory-Workbook",
@@ -73,9 +80,9 @@ def inventory_setup(app: Flask) -> Dict[str, int]:
         return {"workbook_id": workbook.id}
 
 
-def _lookup(client: FlaskClient, query: str, base: str = BASE):
+def _lookup(client: FlaskClient, query: str, base: Optional[str] = None):
     """Looks up a compound in the workgroup's inventory and returns the response."""
-    return client.get(f"{base}/compounds/lookup", query_string={"query": query})
+    return client.get(f"{base or BASE}/compounds/lookup", query_string={"query": query})
 
 
 def _add_location(client: FlaskClient, base: str, name: str) -> int:
@@ -125,7 +132,7 @@ def test_non_member_gets_404(client: FlaskClient, inventory_setup):
     """Non-members can't see the inventory, or tell the workgroup exists."""
     login(client, "inv_outsider", PASSWORD)
     assert client.get(BASE).status_code == 404
-    assert client.get("/api/inventory/No-Such-Workgroup").status_code == 404
+    assert client.get("/api/inventory/999999").status_code == 404
 
 
 def test_standard_member_can_read_but_not_write(client: FlaskClient, inventory_setup):
@@ -429,10 +436,12 @@ def test_novel_compound_validation_errors_are_reported(
 ETHANE_CAS = "123-45-7"
 
 
-def _structure_search(client: FlaskClient, smiles: str, mode: str, base: str = BASE):
+def _structure_search(
+    client: FlaskClient, smiles: str, mode: str, base: Optional[str] = None
+):
     """Runs a structure search on the workgroup's inventory and returns the response."""
     return client.post(
-        f"{base}/structure-search", json={"smiles": smiles, "mode": mode}
+        f"{base or BASE}/structure-search", json={"smiles": smiles, "mode": mode}
     )
 
 

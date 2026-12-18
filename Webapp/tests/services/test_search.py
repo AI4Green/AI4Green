@@ -23,7 +23,8 @@ import pytest
 import pytz
 from flask import Flask
 from flask.testing import FlaskClient
-from sources import models
+
+from sources import models, services
 from sources.extensions import db
 from tests.populate_database import add_test_user, reaction_table_json_contents
 from tests.utils import login
@@ -63,9 +64,15 @@ SEEDED_REACTIONS: Dict[str, Dict[str, Any]] = {
 }
 
 
+def _workgroup_id(client: FlaskClient) -> int:
+    """The Test-Workgroup's id."""
+    with client.application.app_context():
+        return services.workgroup.from_name(WORKGROUP).id
+
+
 def _search(client: FlaskClient, **criteria: object) -> Dict:
     """Searches the Test-Workbook and returns the JSON response, checking it succeeded."""
-    body = {"workgroup": WORKGROUP, "workbook": WORKBOOK, **criteria}
+    body = {"workgroupId": _workgroup_id(client), "workbook": WORKBOOK, **criteria}
     response = client.post(SEARCH_URL, json=body)
     assert response.status_code == 200, response.json
     return response.json
@@ -170,7 +177,7 @@ def test_rejects_form_posts(client: FlaskClient):
 def test_needs_a_search_term(client: FlaskClient):
     """A workgroup or workbook alone isn't a search."""
     login(client)
-    response = client.post(SEARCH_URL, json={"workgroup": WORKGROUP})
+    response = client.post(SEARCH_URL, json={"workgroupId": _workgroup_id(client)})
     assert response.status_code == 400
     assert "keyword, reagent, date or structure" in response.json["message"]
 
@@ -179,6 +186,7 @@ def test_needs_a_search_term(client: FlaskClient):
     "body, message",
     [
         ({"workbook": WORKBOOK, "keyword": "test"}, "Choose a workgroup"),
+        ({"workgroupId": "1", "keyword": "test"}, "workgroup must be a number"),
         (
             {"keyword": "test", "dateFrom": "2026-02-01", "dateTo": "2026-01-01"},
             "start date must be on or before",
@@ -209,9 +217,14 @@ def test_invalid_requests_are_reported(client: FlaskClient, body: Dict, message:
 def test_unknown_workgroup_or_workbook_is_not_found(client: FlaskClient):
     """Workgroups and workbooks the user can't see get a 404."""
     login(client)
+    workgroup_id = _workgroup_id(client)
     for body in (
-        {"workgroup": "No-Such-Workgroup", "keyword": "test"},
-        {"workgroup": WORKGROUP, "workbook": "No-Such-Workbook", "keyword": "test"},
+        {"workgroupId": 999999, "keyword": "test"},
+        {
+            "workgroupId": workgroup_id,
+            "workbook": "No-Such-Workbook",
+            "keyword": "test",
+        },
     ):
         assert client.post(SEARCH_URL, json=body).status_code == 404
 
@@ -219,7 +232,9 @@ def test_unknown_workgroup_or_workbook_is_not_found(client: FlaskClient):
 def test_non_member_cannot_search_the_workgroup(client: FlaskClient, outsider):
     """Non-members get a 404 for the workgroup, and never see its reactions."""
     login(client, OUTSIDER, OUTSIDER_PASSWORD)
-    response = client.post(SEARCH_URL, json={"workgroup": WORKGROUP, "keyword": "test"})
+    response = client.post(
+        SEARCH_URL, json={"workgroupId": _workgroup_id(client), "keyword": "test"}
+    )
     assert response.status_code == 404
 
     response = client.post(SEARCH_URL, json={"keyword": "test"})
@@ -232,8 +247,9 @@ def test_lists_the_users_workgroups_and_workbooks(client: FlaskClient):
     login(client)
     response = client.get("/api/search/workgroups")
     assert response.status_code == 200
-    workgroups = {wg["name"]: wg["workbooks"] for wg in response.json["workgroups"]}
-    assert WORKBOOK in workgroups[WORKGROUP]
+    workgroups = {wg["name"]: wg for wg in response.json["workgroups"]}
+    assert workgroups[WORKGROUP]["id"] == _workgroup_id(client)
+    assert WORKBOOK in workgroups[WORKGROUP]["workbooks"]
 
 
 # --- Exact structure search (the cases from the old Jinja search) -------------
@@ -257,17 +273,18 @@ def test_exact_structure_search_finds_the_reaction(client: FlaskClient):
 
 
 @pytest.mark.parametrize(
-    "scope",
+    "in_workgroup",
     [
-        {"workgroup": WORKGROUP},  # every workbook in the workgroup
-        {},  # every workgroup
+        True,  # every workbook in the workgroup
+        False,  # every workgroup
     ],
 )
 def test_exact_structure_search_across_workbooks_and_workgroups(
-    client: FlaskClient, scope: Dict
+    client: FlaskClient, in_workgroup: bool
 ):
     """Leaving out the workbook, or the workgroup too, widens the search."""
     login(client)
+    scope = {"workgroupId": _workgroup_id(client)} if in_workgroup else {}
     response = client.post(SEARCH_URL, json={**scope, "structure": _structure("C")})
     assert response.status_code == 200
     assert REACTION in _found(response.json)
