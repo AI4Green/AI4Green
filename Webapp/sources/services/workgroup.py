@@ -162,26 +162,29 @@ def get_user_type(workgroup: models.WorkGroup, user: models.User) -> Optional[st
     return user_type
 
 
-def verify_wg_name(workgroup_name: str, new_name: str) -> str:
+def verify_wg_name(workgroup: models.WorkGroup, new_name: str) -> str:
     """
-    Verifies a name input is unique, and contains only alphanumeric characters.
-        The new name is stripped of spaces, and lowered to be entirely lowercase. Likewise, all
-        names in database are lowered to check for duplicates.
+    Verifies a new name for a workgroup is unique within its institution, and
+    contains only alphanumeric characters, spaces and dashes. Names are compared
+    ignoring case, spaces and dashes.
     Args:
-            workgroup_name: str, the current workgroup name
+            workgroup: the workgroup being renamed
             new_name: str, the user input name which requires verification
     Returns:
             name: str, if passes all checks, the name is returned for use
             feedback: str, if check is flagged, feedback is returned with info
     """
     feedback = None
-    name_without_spaces = new_name.replace(" ", "")
+    normalised = services.utils.remove_spaces_and_dashes(new_name).lower()
+    stored = func.lower(
+        func.replace(func.replace(models.WorkGroup.name, " ", ""), "-", "")
+    )
     duplicates = (
         db.session.query(models.WorkGroup)
         .filter(
-            func.lower(func.replace(models.WorkGroup.name, " ", ""))
-            == func.lower(name_without_spaces),
-            models.WorkGroup.name != workgroup_name,
+            models.WorkGroup.institution == workgroup.institution,
+            models.WorkGroup.id != workgroup.id,
+            stored == normalised,
         )
         .first()
     )

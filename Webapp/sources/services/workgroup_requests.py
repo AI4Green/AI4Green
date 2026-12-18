@@ -156,13 +156,14 @@ def orphan_recipients(
     return []
 
 
-def name_taken(name: str) -> bool:
+def name_taken(name: str, institution: models.Institution) -> bool:
     """
-    Whether a workgroup, or a request for one, already uses this name anywhere
-    on the site, ignoring case, spaces and dashes.
+    Whether a workgroup, or a request for one, already uses this name in the
+    institution, ignoring case, spaces and dashes. Other institutions may use it.
 
     Args:
         name: A workgroup name.
+        institution: The institution the workgroup would belong to.
 
     Returns:
         True if it is taken.
@@ -170,7 +171,11 @@ def name_taken(name: str) -> bool:
     normalised = services.utils.remove_spaces_and_dashes(name).lower()
     for model in (models.WorkGroup, models.WorkGroupRequest):
         stored = func.lower(func.replace(func.replace(model.name, " ", ""), "-", ""))
-        if db.session.query(model).filter(stored == normalised).first():
+        if (
+            db.session.query(model)
+            .filter(model.institution == institution.id, stored == normalised)
+            .first()
+        ):
             return True
     return False
 
@@ -211,7 +216,7 @@ def request_workgroup(
         )
     name = sanitise_user_input(name or "")
     info = (info or "").strip()
-    _validate(person, name, info)
+    _validate(person, institution, name, info)
 
     now = datetime.now(pytz.timezone("Europe/London")).replace(tzinfo=None)
     workgroup = models.WorkGroup(
@@ -257,7 +262,9 @@ def request_workgroup(
     return workgroup
 
 
-def _validate(person: models.Person, name: str, info: str) -> None:
+def _validate(
+    person: models.Person, institution: models.Institution, name: str, info: str
+) -> None:
     if not name:
         raise InstitutionActionError("Please choose a name for your Workgroup.")
     if not NAME_MIN_LENGTH <= len(name) <= NAME_MAX_LENGTH:
@@ -287,10 +294,10 @@ def _validate(person: models.Person, name: str, info: str) -> None:
             "been approved.",
             409,
         )
-    if name_taken(name):
+    if name_taken(name, institution):
         raise InstitutionActionError(
-            "A Workgroup of this name already exists. Please choose a different "
-            "name.",
+            "A Workgroup of this name already exists in this institution. Please "
+            "choose a different name.",
             409,
         )
 
