@@ -37,7 +37,7 @@ const COLUMN_COUNT = 8;
  * above their containers when expanded.
  */
 export default function CompoundTable({
-  workgroupName,
+  workgroupId,
   rows,
   canEdit,
   onItemAction,
@@ -75,7 +75,7 @@ export default function CompoundTable({
           const isOpen = expanded.has(wc.id);
           const name = wc.compound.name;
           const structureSrc = wc.compound.hasStructure
-            ? structureImageUrl(workgroupName, wc.id)
+            ? structureImageUrl(workgroupId, wc.id)
             : null;
 
           return (

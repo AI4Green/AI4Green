@@ -11,6 +11,7 @@ from typing import Any, Dict, Optional
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+
 from sources import models, services
 from sources.extensions import db
 from tests.services.test_institutions_api import (  # noqa: F401 (autouse fixture)
@@ -374,8 +375,8 @@ def test_a_workgroups_templates_follow_its_institution(app: Flask):
             approved=True,
             time_of_creation=datetime.now(),
         )
-        name = workgroup.name
-    url = f"{TEMPLATES}?template_type=COSHH&workgroup={name}"
+        workgroup_id = workgroup.id
+    url = f"{TEMPLATES}?template_type=COSHH&workgroupId={workgroup_id}"
     listed = institution["admin"].get(url).json
     assert [t["id"] for t in listed if t["isDefault"]] == [own]
     # only the workgroup's members can ask

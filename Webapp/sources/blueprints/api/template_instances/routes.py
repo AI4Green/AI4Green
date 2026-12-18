@@ -13,6 +13,7 @@ from typing import Any, Dict
 from apiflask import abort
 from flask import Response, json, jsonify, request, send_file
 from flask_login import login_required
+
 from sources import db, models, services
 
 from ..utils import json_body
@@ -55,20 +56,30 @@ def _get_editable_instance(instance_id: int) -> models.TemplateInstance:
     return instance
 
 
-def _reaction_from_names(data: Dict[str, Any]) -> models.Reaction:
+def _reaction_from_request(data: Dict[str, Any]) -> models.Reaction:
     """
     Gets the reaction named in a request, if the user is a member of its workbook.
 
     Args:
-        data: Request data with workgroupName, workbookName and reactionId.
+        data: Request data with workgroupId, workbookName and reactionId.
 
     Returns:
         The reaction.
     """
-    reaction = services.reaction.get_from_names(
-        str(data.get("workgroupName", "")),
-        str(data.get("workbookName", "")),
-        str(data.get("reactionId", "")),
+    workgroup_id = data.get("workgroupId")
+    workgroup = (
+        services.workgroup.from_id(workgroup_id)
+        if isinstance(workgroup_id, int) and not isinstance(workgroup_id, bool)
+        else None
+    )
+    reaction = (
+        services.reaction.get_from_names(
+            workgroup,
+            str(data.get("workbookName", "")),
+            str(data.get("reactionId", "")),
+        )
+        if workgroup is not None
+        else None
     )
     if reaction is None:
         abort(404)
@@ -91,7 +102,7 @@ def save_new_instance() -> Response:
     if template_type == "COSHH":
         reaction = None
         if origin == "reactionConstructor":
-            reaction = _reaction_from_names(data)
+            reaction = _reaction_from_request(data)
             if not services.reaction.check_current_user_is_creator(reaction):
                 abort(404)
         institution_id = data.get("institutionId")

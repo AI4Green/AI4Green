@@ -50,7 +50,7 @@ if (rootElement && (coshhElement || workupElements.length > 0)) {
               <EmbeddedCoshh
                 reactionId={coshhElement.dataset.reactionId}
                 initialFormId={coshhElement.dataset.formId || null}
-                workgroupName={coshhElement.dataset.workgroupName}
+                workgroupId={Number(coshhElement.dataset.workgroupId)}
                 workbookName={coshhElement.dataset.workbookName}
               />,
               coshhElement,
@@ -58,7 +58,7 @@ if (rootElement && (coshhElement || workupElements.length > 0)) {
           {workupElements.map((element) =>
             createPortal(
               <WorkupCard
-                workgroup={element.dataset.workgroupName}
+                workgroupId={Number(element.dataset.workgroupId)}
                 workbook={element.dataset.workbookName}
                 reaction={element.dataset.reactionId}
                 category={element.dataset.category}

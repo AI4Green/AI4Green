@@ -24,14 +24,14 @@ const schema = object({
  * or disconnect. The token is sent once and never shown again. The backend
  * only returns its last few characters.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup.
+ * @param {number} props.workgroupId The workgroup.
  * @param {object} props.connection The connection status.
  * @param {(isConnected: boolean) => void} props.onChanged Called after
  *   connecting or disconnecting.
  * @param {() => void} props.onClose Closes the modal.
  */
 export const ChemInventoryModal = ({
-  workgroupName,
+  workgroupId,
   connection,
   onChanged,
   onClose,
@@ -71,7 +71,7 @@ export const ChemInventoryModal = ({
 
   const handleSubmit = async ({ token }) => {
     const ok = await run(
-      () => inventory.saveChemInventoryConnection(workgroupName, token.trim()),
+      () => inventory.saveChemInventoryConnection(workgroupId, token.trim()),
       "ChemInventory connected",
     );
     if (ok) {
@@ -82,7 +82,7 @@ export const ChemInventoryModal = ({
 
   const handleDisconnect = async () => {
     const ok = await run(
-      () => inventory.deleteChemInventoryConnection(workgroupName),
+      () => inventory.deleteChemInventoryConnection(workgroupId),
       "ChemInventory disconnected",
     );
     if (ok) {

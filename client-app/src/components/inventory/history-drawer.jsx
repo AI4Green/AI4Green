@@ -88,11 +88,11 @@ const HistoryEntry = ({ entry, unit }) => {
 /**
  * The ledger list with its loading, error and empty states.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup the container belongs to.
+ * @param {number} props.workgroupId The workgroup the container belongs to.
  * @param {object} props.item The InventoryItem.
  */
-const HistoryList = ({ workgroupName, item }) => {
-  const { data, error, isLoading } = useItemHistory(workgroupName, item.id);
+const HistoryList = ({ workgroupId, item }) => {
+  const { data, error, isLoading } = useItemHistory(workgroupId, item.id);
   const [errorMessage, setErrorMessage] = useState(null);
 
   useEffect(() => {
@@ -140,12 +140,12 @@ const HistoryList = ({ workgroupName, item }) => {
  * Slide-out panel listing every quantity change to a container. Opens from
  * the right so the inventory table stays visible beside it.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup the container belongs to.
+ * @param {number} props.workgroupId The workgroup the container belongs to.
  * @param {object} props.item The InventoryItem.
  * @param {object} props.compound The item's compound.
  * @param {() => void} props.onClose Closes the drawer.
  */
-export const HistoryDrawer = ({ workgroupName, item, compound, onClose }) => (
+export const HistoryDrawer = ({ workgroupId, item, compound, onClose }) => (
   <Drawer isOpen placement="right" size="sm" onClose={onClose}>
     <DrawerOverlay />
     <DrawerContent color={INV.ink}>
@@ -161,7 +161,7 @@ export const HistoryDrawer = ({ workgroupName, item, compound, onClose }) => (
       </DrawerHeader>
       <DrawerBody fontSize="14px">
         <ItemSummary item={item} compound={compound} />
-        <HistoryList workgroupName={workgroupName} item={item} />
+        <HistoryList workgroupId={workgroupId} item={item} />
       </DrawerBody>
     </DrawerContent>
   </Drawer>

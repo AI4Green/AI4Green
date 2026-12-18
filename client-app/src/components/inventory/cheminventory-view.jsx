@@ -201,13 +201,13 @@ const SearchResults = ({ results }) => {
  * Searches a workgroup's ChemInventory by CAS number or name, and shows where
  * the matching containers are, one tile per location. Read-only.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup.
+ * @param {number} props.workgroupId The workgroup.
  * @param {object | undefined} props.connection The connection status, from
  *   useChemInventoryConnection; undefined while it loads.
  * @param {() => void} props.onOpenSettings Opens the connection settings.
  */
 export default function ChemInventoryView({
-  workgroupName,
+  workgroupId,
   connection,
   onOpenSettings,
 }) {
@@ -250,7 +250,7 @@ export default function ChemInventoryView({
     setError(null);
     try {
       const found = await inventoryApi.searchChemInventory(
-        workgroupName,
+        workgroupId,
         type,
         query.trim(),
       );

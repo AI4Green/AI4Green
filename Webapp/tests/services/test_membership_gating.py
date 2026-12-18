@@ -11,6 +11,7 @@ from typing import Any, Dict
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+
 from sources import models, services
 from sources.extensions import db
 from tests.services.test_institutions_api import (  # noqa: F401 (autouse fixture)
@@ -81,6 +82,7 @@ def _workspace(app: Flask, member: bool) -> Dict[str, Any]:
             **institution,
             "client": _client(app, username),
             "workgroup": workgroup.name,
+            "workgroup_id": workgroup.id,
             "workbook": workbook.name,
         }
 
@@ -115,7 +117,7 @@ def _reaction_form(data: Dict[str, Any], template_id: int) -> Dict[str, Any]:
         "templateType": "COSHH",
         "templateId": template_id,
         "origin": "reactionConstructor",
-        "workgroupName": data["workgroup"],
+        "workgroupId": data["workgroup_id"],
         "workbookName": data["workbook"],
         "reactionId": "GTB-001",
     }

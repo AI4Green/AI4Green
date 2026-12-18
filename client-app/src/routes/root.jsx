@@ -3,13 +3,19 @@ import { ContentPage } from "pages/content";
 import { NotFound } from "pages/error";
 import { Home } from "pages/home";
 import { SearchPage } from "pages/search";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useParams } from "react-router-dom";
 import { CoshhForms } from "./coshh-forms";
 import { COSHH } from "./coshh.jsx";
 import { Institutions } from "./institutions";
 import { Workgroups } from "./workgroups";
 import InventoryPage from "components/inventory/inventory-page.jsx";
 import LocationsPage from "components/inventory/locations-page.jsx";
+
+/** Shows the page only if the URL's workgroup id is a number. */
+const WorkgroupIdRoute = ({ children }) => {
+  const { workgroupId } = useParams();
+  return /^[1-9]\d*$/.test(workgroupId) ? children : <NotFound />;
+};
 
 export const Root = () => {
   return (
@@ -34,10 +40,21 @@ export const Root = () => {
 
         <Route path="search" element={<SearchPage />} />
 
-        <Route path="inventory/:workgroupName" element={<InventoryPage />} />
         <Route
-          path="inventory/:workgroupName/locations"
-          element={<LocationsPage />}
+          path="inventory/:workgroupId"
+          element={
+            <WorkgroupIdRoute>
+              <InventoryPage />
+            </WorkgroupIdRoute>
+          }
+        />
+        <Route
+          path="inventory/:workgroupId/locations"
+          element={
+            <WorkgroupIdRoute>
+              <LocationsPage />
+            </WorkgroupIdRoute>
+          }
         />
       </Route>
 

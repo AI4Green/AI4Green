@@ -21,12 +21,13 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Set
 
+from sqlalchemy import func, or_
+
 from sources import models, services
-from sources.auxiliary import get_workbooks, get_workgroups
+from sources.auxiliary import get_user_workgroups, get_workbooks
 from sources.extensions import db
 from sources.models.reaction import ReactionType
 from sources.services.structure_search import StructureQuery
-from sqlalchemy import func, or_
 
 # The parts of a reaction a structure can be matched against
 ROLES = ("reactant", "reagent", "solvent", "product")
@@ -52,8 +53,8 @@ class ReactionSearchCriteria:
     What to search for. Empty fields don't filter.
 
     Attributes:
-        workgroup: Only search this workgroup, or every workgroup if None.
-        workbook: Only search this workbook of `workgroup`, or all of them if None.
+        workgroup_id: Only search this workgroup, or every workgroup if None.
+        workbook: Only search this workbook of the workgroup, or all of them if None.
         keyword: Text to find in the name, description or reaction ID.
         reagent: Text to find in a reagent or solvent name.
         date_from: Earliest creation date, inclusive.
@@ -62,7 +63,7 @@ class ReactionSearchCriteria:
         roles: Which parts of the reaction the structure is matched against.
     """
 
-    workgroup: Optional[str] = None
+    workgroup_id: Optional[int] = None
     workbook: Optional[str] = None
     keyword: Optional[str] = None
     reagent: Optional[str] = None
@@ -114,6 +115,24 @@ def _read_text(value: Any, label: str) -> Optional[str]:
     return value or None
 
 
+def _read_id(value: Any, label: str) -> Optional[int]:
+    """
+    Reads an optional id.
+
+    Args:
+        value: The value from the request.
+        label: The field's name for error messages.
+
+    Returns:
+        The id, or None if it's missing.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ReactionSearchValidationError(f"{label} must be a number.")
+    return value
+
+
 def _read_date(value: Any, label: str) -> Optional[date]:
     """
     Reads an optional YYYY-MM-DD date.
@@ -163,7 +182,7 @@ def read_criteria(data: Dict[str, Any]) -> ReactionSearchCriteria:
     Builds search criteria from the JSON request body.
 
     Args:
-        data: The body: `workgroup`, `workbook`, `keyword`, `reagent`, `dateFrom`,
+        data: The body: `workgroupId`, `workbook`, `keyword`, `reagent`, `dateFrom`,
             `dateTo` and `structure` (`{smiles, mode, roles}`), all optional.
 
     Returns:
@@ -173,9 +192,9 @@ def read_criteria(data: Dict[str, Any]) -> ReactionSearchCriteria:
         ReactionSearchValidationError: If a field is invalid or nothing was searched for.
         StructureSearchError: If the drawn structure can't be searched.
     """
-    workgroup = _read_text(data.get("workgroup"), "Workgroup")
+    workgroup_id = _read_id(data.get("workgroupId"), "The workgroup")
     workbook = _read_text(data.get("workbook"), "Workbook")
-    if workbook and not workgroup:
+    if workbook and workgroup_id is None:
         raise ReactionSearchValidationError("Choose a workgroup to pick a workbook.")
 
     date_from = _read_date(data.get("dateFrom"), "The start date")
@@ -198,7 +217,7 @@ def read_criteria(data: Dict[str, Any]) -> ReactionSearchCriteria:
         roles = _read_roles(structure_data.get("roles"))
 
     criteria = ReactionSearchCriteria(
-        workgroup=workgroup,
+        workgroup_id=workgroup_id,
         workbook=workbook,
         keyword=_read_text(data.get("keyword"), "The keyword"),
         reagent=_read_text(data.get("reagent"), "The reagent name"),
@@ -231,25 +250,29 @@ def accessible_workbooks() -> List[Dict[str, Any]]:
     belong to, for the search filters.
 
     Returns:
-        `[{name, workbooks: [name, ...]}, ...]`, sorted by workgroup name.
+        `[{id, name, workbooks: [name, ...]}, ...]`, sorted by workgroup name.
     """
     return [
-        {"name": workgroup, "workbooks": sorted(get_workbooks(workgroup))}
-        for workgroup in get_workgroups()
+        {
+            "id": workgroup.id,
+            "name": workgroup.name,
+            "workbooks": sorted(get_workbooks(workgroup)),
+        }
+        for workgroup in get_user_workgroups()
     ]
 
 
 def _workbook_ids_in_scope(
-    workgroup: Optional[str], workbook: Optional[str]
+    workgroup_id: Optional[int], workbook: Optional[str]
 ) -> List[int]:
     """
     The ids of the workbooks to search, limited to those the user belongs to.
 
     Workbook names are only unique within a workgroup, so workbooks are matched
-    by (workgroup, workbook) pair rather than by name alone.
+    by (workgroup id, workbook name) pair rather than by name alone.
 
     Args:
-        workgroup: The chosen workgroup, or None for all of them.
+        workgroup_id: The chosen workgroup's id, or None for all of them.
         workbook: The chosen workbook, or None for all of them.
 
     Returns:
@@ -259,15 +282,16 @@ def _workbook_ids_in_scope(
         ReactionSearchScopeError: If the chosen workgroup or workbook isn't one
             the user belongs to.
     """
-    user_workgroups = get_workgroups()
-    if workgroup is not None and workgroup not in user_workgroups:
-        raise ReactionSearchScopeError()
-    workgroups = [workgroup] if workgroup is not None else user_workgroups
+    workgroups = get_user_workgroups()
+    if workgroup_id is not None:
+        workgroups = [wg for wg in workgroups if wg.id == workgroup_id]
+        if not workgroups:
+            raise ReactionSearchScopeError()
 
     allowed_pairs: Set[tuple] = {
-        (workgroup_name, workbook_name)
-        for workgroup_name in workgroups
-        for workbook_name in get_workbooks(workgroup_name)
+        (workgroup.id, workbook_name)
+        for workgroup in workgroups
+        for workbook_name in get_workbooks(workgroup)
         if workbook is None or workbook_name == workbook
     }
     if workbook is not None and not allowed_pairs:
@@ -277,16 +301,15 @@ def _workbook_ids_in_scope(
 
     rows = (
         db.session.query(
-            models.WorkBook.id, models.WorkBook.name, models.WorkGroup.name
+            models.WorkBook.id, models.WorkBook.name, models.WorkBook.group
         )
-        .join(models.WorkGroup, models.WorkBook.group == models.WorkGroup.id)
-        .filter(models.WorkGroup.name.in_(workgroups))
+        .filter(models.WorkBook.group.in_([workgroup.id for workgroup in workgroups]))
         .all()
     )
     return [
         workbook_id
-        for workbook_id, workbook_name, workgroup_name in rows
-        if (workgroup_name, workbook_name) in allowed_pairs
+        for workbook_id, workbook_name, workgroup_id in rows
+        if (workgroup_id, workbook_name) in allowed_pairs
     ]
 
 
@@ -576,7 +599,7 @@ def search_reactions(criteria: ReactionSearchCriteria) -> ReactionSearchResults:
         ReactionSearchScopeError: If the chosen workgroup or workbook isn't one
             the user belongs to.
     """
-    workbook_ids = _workbook_ids_in_scope(criteria.workgroup, criteria.workbook)
+    workbook_ids = _workbook_ids_in_scope(criteria.workgroup_id, criteria.workbook)
     if not workbook_ids:
         return ReactionSearchResults(results=[], truncated=False)
 

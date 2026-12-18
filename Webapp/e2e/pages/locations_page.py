@@ -1,11 +1,12 @@
 """Page object for a workgroup's inventory storage locations in the React app."""
 
-from e2e.pages.base_page import BasePage
 from playwright.sync_api import Locator
+
+from e2e.pages.base_page import BasePage
 
 
 class LocationsPage(BasePage):
-    """The locations list at /spa/inventory/<workgroup>/locations."""
+    """The locations list at /spa/inventory/<workgroup id>/locations."""
 
     @property
     def heading(self) -> Locator:

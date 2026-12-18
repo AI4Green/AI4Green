@@ -52,7 +52,7 @@ const schema = object({
  * looks one up by name or CAS number, and can add a compound that isn't in
  * the database as a novel compound.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup to add stock to.
+ * @param {number} props.workgroupId The workgroup to add stock to.
  * @param {object[]} props.compounds The workgroup's WorkgroupCompounds.
  * @param {object[]} props.locations The workgroup's locations.
  * @param {object[]} props.workbooks The workgroup's workbooks, as `{ id, name }`.
@@ -60,7 +60,7 @@ const schema = object({
  * @param {() => void} props.onClose Closes the modal.
  */
 export const AddStockModal = ({
-  workgroupName,
+  workgroupId,
   compounds,
   locations,
   workbooks,
@@ -68,7 +68,7 @@ export const AddStockModal = ({
   onClose,
 }) => {
   const { inventory } = useBackendApi();
-  const { run, isLoading, error } = useInventoryAction(workgroupName);
+  const { run, isLoading, error } = useInventoryAction(workgroupId);
   const formRef = useRef();
   // CAS number being added as a new compound, while that modal is open
   const [newCompoundCas, setNewCompoundCas] = useState(null);
@@ -96,7 +96,7 @@ export const AddStockModal = ({
 
     const ok = await run(
       () =>
-        inventory.addItem(workgroupName, {
+        inventory.addItem(workgroupId, {
           workgroupCompoundId: isHeld ? compound.workgroupCompoundId : null,
           // a compound the workgroup doesn't hold yet, from the lookup
           compound: isHeld
@@ -145,7 +145,7 @@ export const AddStockModal = ({
         <VStack as={Form} id={FORM_ID} noValidate spacing="16px">
           {!isFixed && (
             <CompoundLookup
-              workgroupName={workgroupName}
+              workgroupId={workgroupId}
               compounds={compounds}
               onAddNew={setNewCompoundCas}
             />
@@ -216,7 +216,7 @@ export const AddStockModal = ({
       */}
       {newCompoundCas && (
         <NewCompoundModal
-          workgroupName={workgroupName}
+          workgroupId={workgroupId}
           workbooks={workbooks}
           cas={newCompoundCas}
           onCreated={handleCompoundCreated}

@@ -16,6 +16,7 @@ from typing import Any, Dict, Optional
 from apiflask import abort
 from flask import Response, jsonify, request
 from flask_login import current_user, login_required
+
 from sources import models, services
 from sources.extensions import db
 from sources.services.templates import TemplateActionError
@@ -44,7 +45,7 @@ def _optional_id(data: Dict[str, Any], key: str) -> Optional[int]:
 
 def _institution_for_listing() -> Optional[models.Institution]:
     """
-    The institution named by ?institutionId= or ?workgroup= (a workgroup the
+    The institution named by ?institutionId= or ?workgroupId= (a workgroup the
     user belongs to), whose usable templates to list; None if neither is given.
     """
     institution_id = request.args.get("institutionId", type=int)
@@ -53,9 +54,9 @@ def _institution_for_listing() -> Optional[models.Institution]:
         if institution is None:
             abort(404)
         return institution
-    workgroup_name = request.args.get("workgroup")
-    if workgroup_name:
-        workgroup = services.workgroup.from_name(workgroup_name)
+    workgroup_id = request.args.get("workgroupId", type=int)
+    if workgroup_id is not None:
+        workgroup = services.workgroup.from_id(workgroup_id)
         if workgroup is None or current_user.Person not in (
             services.workgroup.list_all_members(workgroup)
         ):
@@ -87,7 +88,7 @@ def _get_template(template_id: int) -> models.Template:
 def get_templates() -> Response:
     """
     Lists the COSHH templates the user may use (?template_type=COSHH): stock
-    templates and their institutions'. With ?institutionId= or ?workgroup=,
+    templates and their institutions'. With ?institutionId= or ?workgroupId=,
     only those a form there may use, with the institution's default marked.
     """
     if request.args.get("template_type") == "COSHH":

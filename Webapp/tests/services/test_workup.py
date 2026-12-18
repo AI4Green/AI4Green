@@ -33,7 +33,9 @@ WORKGROUP = "Workup-Workgroup"
 WORKBOOK = "Workup-Workbook"
 OTHER_WORKBOOK = "Workup-Other"
 PASSWORD = "wu_pw"
-TEMPLATES = f"/api/workups/{WORKGROUP}/{WORKBOOK}/templates"
+# set by the module's setup fixture, once the workgroups exist and have ids
+WORKGROUP_ID = 0
+TEMPLATES = ""
 
 
 def _add_reaction(
@@ -61,6 +63,7 @@ def workup_setup(app: Flask) -> Dict[str, int]:
     Returns:
         Ids the tests need.
     """
+    global WORKGROUP_ID, TEMPLATES
     with app.app_context():
         owner = main_test_person()
         member = add_test_user(
@@ -73,6 +76,8 @@ def workup_setup(app: Flask) -> Dict[str, int]:
         workgroup = add_workgroup(
             WORKGROUP, principal_investigator=[owner], standard_member=[member]
         )
+        WORKGROUP_ID = workgroup.id
+        TEMPLATES = f"/api/workups/{WORKGROUP_ID}/{WORKBOOK}/templates"
         # no shared helper for workbooks yet; mirrors tests/populate_database.py
         workbook = models.WorkBook.create(
             name=WORKBOOK, group=workgroup.id, users=[owner, member], abbreviation="WU1"
@@ -134,7 +139,7 @@ def audit_messages(monkeypatch: pytest.MonkeyPatch) -> List[Any]:
 
 def _url(code: str = "WU1-001", workbook: str = WORKBOOK) -> str:
     """The workup URL for one reaction."""
-    return f"/api/workups/{WORKGROUP}/{workbook}/{code}"
+    return f"/api/workups/{WORKGROUP_ID}/{workbook}/{code}"
 
 
 def _add_step(
@@ -699,7 +704,7 @@ def test_solvent_list_has_chem21_flags_links_and_colours(
     """The solvent picker gets the workbook's solvents and the user's colours."""
     login(client)
 
-    response = client.get(f"/api/workups/{WORKGROUP}/{WORKBOOK}/solvents")
+    response = client.get(f"/api/workups/{WORKGROUP_ID}/{WORKBOOK}/solvents")
 
     assert response.status_code == 200
     by_name = {s["name"]: s for s in response.json["solvents"]}
@@ -713,7 +718,7 @@ def test_solvent_list_has_chem21_flags_links_and_colours(
 def test_compound_lookup_finds_compounds_and_suggests(client: FlaskClient) -> None:
     """The compound picker uses the inventory's lookup."""
     login(client)
-    url = f"/api/workups/{WORKGROUP}/{WORKBOOK}/compounds"
+    url = f"/api/workups/{WORKGROUP_ID}/{WORKBOOK}/compounds"
 
     found = client.get(url, query_string={"q": "Testanol"})
     partial = client.get(url, query_string={"q": "Test"})
@@ -731,9 +736,9 @@ def test_material_lookups_are_for_members_only(client: FlaskClient) -> None:
     """Non-members get 404s from the solvent list and compound lookup."""
     login(client, "wu_outsider", PASSWORD)
 
-    solvents = client.get(f"/api/workups/{WORKGROUP}/{WORKBOOK}/solvents")
+    solvents = client.get(f"/api/workups/{WORKGROUP_ID}/{WORKBOOK}/solvents")
     compounds = client.get(
-        f"/api/workups/{WORKGROUP}/{WORKBOOK}/compounds", query_string={"q": "Test"}
+        f"/api/workups/{WORKGROUP_ID}/{WORKBOOK}/compounds", query_string={"q": "Test"}
     )
 
     assert solvents.status_code == 404

@@ -1,5 +1,5 @@
 """
-Tests for the ChemInventory integration (/api/inventory/<workgroup>/cheminventory).
+Tests for the ChemInventory integration (/api/inventory/<workgroup id>/cheminventory).
 
 ChemInventory itself is never called: `requests.post` is replaced with a fake
 that answers like the ChemInventory API, and audit messages are captured
@@ -18,6 +18,7 @@ import requests
 from cryptography.fernet import Fernet
 from flask import Flask
 from flask.testing import FlaskClient
+
 from sources import models, services
 from sources.extensions import db
 from sources.services import cheminventory
@@ -26,9 +27,10 @@ from tests.utils import add_workgroup, login, main_test_person
 
 WORKGROUP = "ChemInventory-Workgroup"
 OTHER_WORKGROUP = "ChemInventory-Other"
-BASE = f"/api/inventory/{WORKGROUP}"
-CONNECTION = f"{BASE}/cheminventory/connection"
-SEARCH = f"{BASE}/cheminventory/search"
+# set by the module's setup fixture, once the workgroups exist and have ids
+BASE = ""
+CONNECTION = ""
+SEARCH = ""
 ACETONE_SEARCH = {"type": "cas", "query": "67-64-1"}
 
 PASSWORD = "ci_pw"
@@ -162,7 +164,7 @@ class FakeChemInventory:
         return FakeResponse({"status": "success", "data": data})
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="module", autouse=True)
 def cheminventory_setup(app: Flask) -> Dict[str, int]:
     """
     Creates the users and workgroups for these tests.
@@ -170,6 +172,7 @@ def cheminventory_setup(app: Flask) -> Dict[str, int]:
     Returns:
         The main workgroup's id.
     """
+    global BASE, CONNECTION, SEARCH
     with app.app_context():
         pi = main_test_person()
         senior = add_test_user(
@@ -188,6 +191,9 @@ def cheminventory_setup(app: Flask) -> Dict[str, int]:
             standard_member=[member],
         )
         add_workgroup(OTHER_WORKGROUP, principal_investigator=[outsider])
+        BASE = f"/api/inventory/{workgroup.id}"
+        CONNECTION = f"{BASE}/cheminventory/connection"
+        SEARCH = f"{BASE}/cheminventory/search"
         return {"workgroup_id": workgroup.id}
 
 

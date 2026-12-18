@@ -4,8 +4,8 @@ import useSWR from "swr";
 export const fetchKeys = {
   coshhFormsList: "templates?template_type=COSHH",
   // the templates a COSHH form in this workgroup may use, its default marked
-  coshhFormsForWorkgroup: (workgroupName) =>
-    `templates?template_type=COSHH&workgroup=${encodeURIComponent(workgroupName)}`,
+  coshhFormsForWorkgroup: (workgroupId) =>
+    `templates?template_type=COSHH&workgroupId=${encodeURIComponent(workgroupId)}`,
   coshhFormsForInstitution: (institutionId) =>
     `templates?template_type=COSHH&institutionId=${encodeURIComponent(institutionId)}`,
   templateScopes: "templates/scopes",
@@ -50,10 +50,10 @@ export const useCoshhFormsList = () => {
  * The COSHH templates a form may use: in a workgroup (with its institution's
  * default marked), in an institution, or anywhere the user may use them.
  */
-export const useCoshhFormsFor = ({ workgroupName, institutionId } = {}) => {
+export const useCoshhFormsFor = ({ workgroupId, institutionId } = {}) => {
   const { apiFetcher } = useBackendApi();
-  const key = workgroupName
-    ? fetchKeys.coshhFormsForWorkgroup(workgroupName)
+  const key = workgroupId
+    ? fetchKeys.coshhFormsForWorkgroup(workgroupId)
     : institutionId
       ? fetchKeys.coshhFormsForInstitution(institutionId)
       : fetchKeys.coshhFormsList;

@@ -28,13 +28,13 @@ import {
 
 /**
  * Manage a workgroup's storage locations, routed at
- * /inventory/:workgroupName/locations. Lists every location with how many
+ * /inventory/:workgroupId/locations. Lists every location with how many
  * containers it holds, and lets members add, edit, archive and restore them.
  * Loading is handled by the surrounding Suspense boundary.
  */
 export default function LocationsPage() {
-  const { workgroupName } = useParams();
-  const { data: inventory } = useWorkgroupInventory(workgroupName);
+  const workgroupId = Number(useParams().workgroupId);
+  const { data: inventory } = useWorkgroupInventory(workgroupId);
   const { locations, compounds } = inventory;
   // hides changes the backend would refuse (it enforces this too)
   const { canEdit } = inventory.permissions;
@@ -43,7 +43,7 @@ export default function LocationsPage() {
   const [dialog, setDialog] = useState(null);
   const closeDialog = () => setDialog(null);
 
-  const inventoryPath = `/inventory/${encodeURIComponent(workgroupName)}`;
+  const inventoryPath = `/inventory/${workgroupId}`;
 
   // Active (not archived) containers in each location, keyed by location id
   const containerCounts = useMemo(() => {
@@ -73,7 +73,7 @@ export default function LocationsPage() {
     <InvPage
       breadcrumb={
         <>
-          Workgroups / {workgroupName} /{" "}
+          Workgroups / {inventory.workgroup} /{" "}
           <Link
             as={RouterLink}
             to={inventoryPath}
@@ -162,7 +162,7 @@ export default function LocationsPage() {
 
       {(dialog?.type === "add" || dialog?.type === "edit") && (
         <LocationFormModal
-          workgroupName={workgroupName}
+          workgroupId={workgroupId}
           locations={locations}
           location={dialog.location}
           onClose={closeDialog}
@@ -170,7 +170,7 @@ export default function LocationsPage() {
       )}
       {dialog?.type === "archive" && (
         <ArchiveLocationModal
-          workgroupName={workgroupName}
+          workgroupId={workgroupId}
           location={dialog.location}
           containerCount={containerCounts.get(dialog.location.id) ?? 0}
           onClose={closeDialog}

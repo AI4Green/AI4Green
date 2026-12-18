@@ -148,7 +148,7 @@ const DeleteStepButton = ({ label, onDelete }) => {
  *   isLast: boolean,
  *   definition: { fields: object[], materials: object[], temperature: string | null },
  *   canEdit: boolean,
- *   reactionNames: { workgroup: string, workbook: string, reaction: string },
+ *   reactionNames: { workgroupId: number, workbook: string, reaction: string },
  *   onMove: (direction: -1 | 1) => Promise<void>,
  *   onDelete: () => Promise<boolean>,
  *   onSaved: (step: object) => void,
@@ -205,7 +205,7 @@ export const StepCard = ({
         setMaterialsState(updater);
       },
       workbookNames: {
-        workgroup: reactionNames.workgroup,
+        workgroupId: reactionNames.workgroupId,
         workbook: reactionNames.workbook,
       },
       isDisabled: !canEdit,

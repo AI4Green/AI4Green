@@ -68,3 +68,15 @@ class BasePage:
             workgroup, exact=True
         )
         return link.get_attribute("href")
+
+    def workgroup_id(self, workgroup: str) -> int:
+        """
+        A workgroup's id, read from its page's path (see workgroup_path).
+
+        Args:
+            workgroup: Name of the workgroup.
+
+        Returns:
+            The id.
+        """
+        return int(self.workgroup_path(workgroup).rsplit("/", 1)[1])

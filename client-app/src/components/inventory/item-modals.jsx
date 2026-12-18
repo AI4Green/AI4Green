@@ -62,14 +62,14 @@ export const ItemSummary = ({ item, compound }) => (
  * Set a container's quantity to what was measured, e.g. after a stock check
  * or when some was used outside a recorded reaction.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup the container belongs to.
+ * @param {number} props.workgroupId The workgroup the container belongs to.
  * @param {object} props.item The InventoryItem.
  * @param {object} props.compound The item's compound.
  * @param {() => void} props.onClose Closes the modal.
  */
-export const AdjustModal = ({ workgroupName, item, compound, onClose }) => {
+export const AdjustModal = ({ workgroupId, item, compound, onClose }) => {
   const { inventory } = useBackendApi();
-  const { run, isLoading, error } = useInventoryAction(workgroupName);
+  const { run, isLoading, error } = useInventoryAction(workgroupId);
 
   const schema = object({
     quantity: number()
@@ -83,7 +83,7 @@ export const AdjustModal = ({ workgroupName, item, compound, onClose }) => {
   const handleSubmit = async (values) => {
     const ok = await run(
       () =>
-        inventory.adjustItem(workgroupName, item.id, {
+        inventory.adjustItem(workgroupId, item.id, {
           quantity: Number(values.quantity),
           notes: optionalText(values.notes),
         }),
@@ -134,21 +134,21 @@ export const AdjustModal = ({ workgroupName, item, compound, onClose }) => {
 /**
  * Move a container to another of the workgroup's locations.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup the container belongs to.
+ * @param {number} props.workgroupId The workgroup the container belongs to.
  * @param {object} props.item The InventoryItem.
  * @param {object} props.compound The item's compound.
  * @param {object[]} props.locations The workgroup's locations.
  * @param {() => void} props.onClose Closes the modal.
  */
 export const MoveModal = ({
-  workgroupName,
+  workgroupId,
   item,
   compound,
   locations,
   onClose,
 }) => {
   const { inventory } = useBackendApi();
-  const { run, isLoading, error } = useInventoryAction(workgroupName);
+  const { run, isLoading, error } = useInventoryAction(workgroupId);
 
   const destinations = locations.filter(
     (l) => !l.isArchived && l.id !== item.location.id,
@@ -161,7 +161,7 @@ export const MoveModal = ({
   const handleSubmit = async (values) => {
     const ok = await run(
       () =>
-        inventory.moveItem(workgroupName, item.id, {
+        inventory.moveItem(workgroupId, item.id, {
           locationId: Number(values.locationId),
         }),
       "Container moved",
@@ -217,19 +217,19 @@ export const MoveModal = ({
  * Confirm disposing of a container. Disposal empties and archives it; its
  * history is kept.
  * @param {object} props
- * @param {string} props.workgroupName The workgroup the container belongs to.
+ * @param {number} props.workgroupId The workgroup the container belongs to.
  * @param {object} props.item The InventoryItem.
  * @param {object} props.compound The item's compound.
  * @param {() => void} props.onClose Closes the modal.
  */
-export const DisposeModal = ({ workgroupName, item, compound, onClose }) => {
+export const DisposeModal = ({ workgroupId, item, compound, onClose }) => {
   const { inventory } = useBackendApi();
-  const { run, isLoading, error } = useInventoryAction(workgroupName);
+  const { run, isLoading, error } = useInventoryAction(workgroupId);
 
   const handleSubmit = async (values) => {
     const ok = await run(
       () =>
-        inventory.disposeItem(workgroupName, item.id, {
+        inventory.disposeItem(workgroupId, item.id, {
           notes: optionalText(values.notes),
         }),
       "Container disposed",

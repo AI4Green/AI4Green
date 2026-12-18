@@ -21,7 +21,7 @@ import { CoshhExportActions } from "./export";
 
 const useCoshhCreateForm = ({
   reactionId,
-  workgroupName,
+  workgroupId,
   workbookName,
   onCreated,
   origin,
@@ -29,7 +29,7 @@ const useCoshhCreateForm = ({
   const { projects: api } = useBackendApi();
   // on a reaction, only the templates its institution may use, default marked
   const { data: templates = [] } = useCoshhFormsFor({
-    workgroupName: origin === "reactionConstructor" ? workgroupName : undefined,
+    workgroupId: origin === "reactionConstructor" ? workgroupId : undefined,
   });
   const toast = useToast();
   const formRef = useRef();
@@ -49,7 +49,7 @@ const useCoshhCreateForm = ({
 
       const response = await api.create({
         reactionId,
-        workgroupName,
+        workgroupId,
         workbookName,
         templateId: Number(values.templateId[0]),
         templateType: "COSHH",
@@ -172,7 +172,7 @@ export const CoshhCreateModal = ({
 // for embedding into reaction constructor
 export const CoshhCreateInline = ({
   reactionId,
-  workgroupName,
+  workgroupId,
   workbookName,
   onCreated,
   isOpen,
@@ -187,7 +187,7 @@ export const CoshhCreateInline = ({
     handleSubmit,
   } = useCoshhCreateForm({
     reactionId,
-    workgroupName,
+    workgroupId,
     workbookName,
     onCreated,
     origin: "reactionConstructor",
@@ -253,7 +253,7 @@ export const RoutedCoshhCreateModal = () => {
 export const EmbeddedCoshh = ({
   reactionId,
   workbookName,
-  workgroupName,
+  workgroupId,
   initialFormId,
 }) => {
   const { formId: routeFormId } = useParams();
@@ -267,7 +267,7 @@ export const EmbeddedCoshh = ({
   return (
     <CoshhCreateInline
       reactionId={reactionId}
-      workgroupName={workgroupName}
+      workgroupId={workgroupId}
       workbookName={workbookName}
       isOpen={isCreateOpen}
       onClose={() => setIsCreateOpen(false)}

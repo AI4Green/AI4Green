@@ -35,19 +35,12 @@ import { array, object, string } from "yup";
 import { ReactionResultCard } from "./reaction-result-card.jsx";
 
 const MAX_TEXT_LENGTH = 200;
-const TEXT_FILTERS = [
-  "workgroup",
-  "workbook",
-  "keyword",
-  "reagent",
-  "dateFrom",
-  "dateTo",
-];
+const TEXT_FILTERS = ["workbook", "keyword", "reagent", "dateFrom", "dateTo"];
 // at least one of these is needed; workgroup and workbook only narrow a search
 const SEARCH_TERMS = ["keyword", "reagent", "dateFrom", "dateTo", "structure"];
 
 const INITIAL_VALUES = {
-  workgroup: "",
+  workgroupId: "",
   workbook: "",
   keyword: "",
   reagent: "",
@@ -86,6 +79,7 @@ const validationSchema = object({
  */
 const buildCriteria = (values, smiles) => {
   const criteria = {};
+  if (values.workgroupId) criteria.workgroupId = Number(values.workgroupId);
   for (const key of TEXT_FILTERS) {
     const value = values[key].trim();
     if (value) criteria[key] = value;
@@ -110,12 +104,13 @@ const PanelHeading = (props) => (
  * @param {object} props
  * @param {object} props.values The form values.
  * @param {(field: string, value: any) => void} props.setFieldValue Formik setter.
- * @param {{ name: string, workbooks: string[] }[]} props.workgroups The user's
+ * @param {{ id: number, name: string, workbooks: string[] }[]} props.workgroups The user's
  *   workgroups.
  */
 const FilterPanel = ({ values, setFieldValue, workgroups }) => {
   const workbooks =
-    workgroups.find((wg) => wg.name === values.workgroup)?.workbooks ?? [];
+    workgroups.find((wg) => String(wg.id) === values.workgroupId)?.workbooks ??
+    [];
 
   return (
     <Card as="section" aria-labelledby="search-filters-heading" p="20px">
@@ -124,17 +119,17 @@ const FilterPanel = ({ values, setFieldValue, workgroups }) => {
       </PanelHeading>
       <VStack spacing="16px" align="stretch">
         <SelectField
-          name="workgroup"
+          name="workgroupId"
           label="Workgroup"
           onChange={(e) => {
-            setFieldValue("workgroup", e.target.value);
+            setFieldValue("workgroupId", e.target.value);
             // workbooks belong to a workgroup, so choose again
             setFieldValue("workbook", "");
           }}
         >
           <option value="">All workgroups</option>
           {workgroups.map((wg) => (
-            <option key={wg.name} value={wg.name}>
+            <option key={wg.id} value={wg.id}>
               {wg.name}
             </option>
           ))}
@@ -142,8 +137,10 @@ const FilterPanel = ({ values, setFieldValue, workgroups }) => {
         <SelectField
           name="workbook"
           label="Workbook"
-          isDisabled={!values.workgroup}
-          helpText={values.workgroup ? undefined : "Choose a workgroup first."}
+          isDisabled={!values.workgroupId}
+          helpText={
+            values.workgroupId ? undefined : "Choose a workgroup first."
+          }
         >
           <option value="">All workbooks</option>
           {workbooks.map((wb) => (

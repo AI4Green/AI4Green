@@ -1,5 +1,5 @@
 """
-Tests for the inventory CSV import (/api/inventory/<workgroup>/import).
+Tests for the inventory CSV import (/api/inventory/<workgroup id>/import).
 
 Sets up its own workgroup so it doesn't affect other test modules:
 Import-Workgroup, where the main test user is principal investigator and
@@ -17,6 +17,7 @@ import pytest
 import pytest_mock
 from flask import Flask
 from flask.testing import FlaskClient
+
 from sources import models
 from sources.extensions import db
 from sources.services.inventory_import import MAX_ROWS
@@ -24,7 +25,8 @@ from tests.populate_database import add_test_user
 from tests.utils import add_workgroup, login, main_test_person
 
 WORKGROUP = "Import-Workgroup"
-BASE = f"/api/inventory/{WORKGROUP}"
+# set by the module's setup fixture, once the workgroups exist and have ids
+BASE = ""
 PASSWORD = "imp_pw"
 HEADERS = {"X-AI4Green-Request": "inventory-import"}
 
@@ -69,7 +71,7 @@ def _row(
 KNOWN_ROW = _row(COMPOUND_CAS, COMPOUND_NAME, "Shelf", "1", "g")
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="module", autouse=True)
 def import_setup(app: Flask) -> Dict[str, int]:
     """
     Creates the users, workgroup and workbook for these tests.
@@ -77,6 +79,7 @@ def import_setup(app: Flask) -> Dict[str, int]:
     Returns:
         Ids the tests need: the workbook's id.
     """
+    global BASE
     with app.app_context():
         pi = main_test_person()
         member = add_test_user(
@@ -88,6 +91,7 @@ def import_setup(app: Flask) -> Dict[str, int]:
         workgroup = add_workgroup(
             WORKGROUP, principal_investigator=[pi], standard_member=[member]
         )
+        BASE = f"/api/inventory/{workgroup.id}"
         # no shared helper for workbooks yet; mirrors tests/populate_database.py
         workbook = models.WorkBook.create(
             name="Import-Workbook",

@@ -1,13 +1,12 @@
 """Page object for a workgroup's inventory in the React app."""
 
-from urllib.parse import quote
+from playwright.sync_api import Download, Locator
 
 from e2e.pages.base_page import BasePage
-from playwright.sync_api import Download, Locator
 
 
 class InventoryPage(BasePage):
-    """The inventory at /spa/inventory/<workgroup>: compounds, their containers and stock actions."""
+    """The inventory at /spa/inventory/<workgroup id>: compounds, their containers and stock actions."""
 
     def goto(self, workgroup: str) -> None:
         """
@@ -16,7 +15,7 @@ class InventoryPage(BasePage):
         Args:
             workgroup: Name of the workgroup.
         """
-        self.page.goto(f"/spa/inventory/{quote(workgroup)}")
+        self.page.goto(f"/spa/inventory/{self.workgroup_id(workgroup)}")
 
     @property
     def heading(self) -> Locator:
