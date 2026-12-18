@@ -119,7 +119,7 @@ async function sketcherAutoSave() {
 
     smilesElement.val(smilesNew);
     $("#js-reaction-rxn").val(rxn);
-    let workgroup = $("#js-active-workgroup").val();
+    let workgroup = $("#js-active-workgroup-id").val();
     let workbook = $("#js-active-workbook").val();
     let reactionID = $("#js-reaction-id").val();
     let polymerIndices = identifyPolymers(rxn);
@@ -146,7 +146,7 @@ async function sketcherAutoSave() {
           url: "/_autosave_sketcher",
           type: "post",
           data: {
-            workgroup: workgroup,
+            workgroup_id: workgroup,
             workbook: workbook,
             reactionID: reactionID,
             userEmail: userEmail,
@@ -185,7 +185,7 @@ async function updateReactionTable(
     method: "POST",
     body: JSON.stringify({
       reaction_smiles: smiles,
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
       reaction_id: reactionID,
       polymer_indices: polymerIndices,
@@ -321,7 +321,7 @@ function postReactionData(complete = "not complete") {
       reactionClass: reactionClass,
       polymerIndices: polymerIndices,
       polymerisationType: polymerisationType,
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
       reactionID: reactionID,
       reactionSmiles: reactionSmiles,
@@ -516,7 +516,7 @@ function getFieldData() {
   if (!polymerisationType) {
     polymerisationType = "";
   }
-  let workgroup = $("#js-active-workgroup").val();
+  let workgroup = $("#js-active-workgroup-id").val();
   let workbook = $("#js-active-workbook").val();
   let reactionID = $("#js-reaction-id").val();
   let userEmail = "{{ current_user.email }}";

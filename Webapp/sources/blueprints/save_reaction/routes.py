@@ -32,7 +32,7 @@ def new_reaction() -> Response:
         flaks.Response as JSON, either New Reaction Made or Reaction Name is not Unique
     """
     workbook_name = request.form["workbook"]
-    workgroup_name = request.form["workgroup"]
+    workgroup_name = services.workgroup.from_request(request.form)
 
     # finds workbook object (needs institution later)
     workbook_object = services.workbook.get_workbook_from_group_book_name_combination(
@@ -451,7 +451,7 @@ def clone_reaction() -> Response:
 
     new_reaction_name = request.form.get("reactionName")
     workbook_name = request.form.get("workbook")
-    workgroup_name = request.form.get("workgroup")
+    workgroup_name = services.workgroup.from_request(request.form)
     new_reaction_id = request.form.get("newReactionID")
 
     if None in [new_reaction_name, workbook_name, workgroup_name, new_reaction_id]:
@@ -603,7 +603,7 @@ def save_polymer_mode():
 @save_reaction_bp.doc(security="sessionAuth")
 def get_polymer_mode():
     """Read reaction dict to get polymer mode"""
-    workgroup_name = str(request.args.get("workgroup"))
+    workgroup_name = services.workgroup.from_request(request.args)
     workbook_name = str(request.args.get("workbook"))
     workbook = services.workbook.get_workbook_from_group_book_name_combination(
         workgroup_name, workbook_name
@@ -631,7 +631,7 @@ def check_reaction_name() -> Response:
         feedback = "Reaction names cannot contain special characters, only letters and numbers!"
         return jsonify({"feedback": feedback})
     workbook_name = str(request.form["workbook"])
-    workgroup_name = str(request.form["workgroup"])
+    workgroup_name = services.workgroup.from_request(request.form)
 
     # Tells the user the reaction name must be unique
     reaction_name_check = (
@@ -640,7 +640,7 @@ def check_reaction_name() -> Response:
         .join(models.WorkBook)
         .filter(models.WorkBook.name == workbook_name)
         .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup_name)
+        .filter(services.workgroup.matches(workgroup_name))
         .first()
     )
     if reaction_name_check is None:

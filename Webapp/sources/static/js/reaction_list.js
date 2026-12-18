@@ -11,7 +11,7 @@ function getReactions(sortCriteria) {
     document.getElementById("reaction-content").style.display = "block";
     document.getElementById("reaction-column").style.display = "block";
     document.getElementById("no-reactions").style.display = "none";
-    let workgroup = getVal("#active-workgroup");
+    let workgroup = getVal("#active-workgroup-id");
     let workbook = getVal("#active-workbook");
     $.ajax({
       url: "/get_reactions",
@@ -19,7 +19,7 @@ function getReactions(sortCriteria) {
       dataType: "json",
       data: {
         workbook: workbook,
-        workgroup: workgroup,
+        workgroup_id: workgroup,
         sortCriteria: sortCriteria,
       },
       success: function (data) {
@@ -62,7 +62,7 @@ function cloneReactionModalWindow(reaction) {
     },
     method: "POST",
     body: JSON.stringify({
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
     }),
   })
@@ -95,7 +95,7 @@ function cloneReaction() {
     data: {
       reactionName: reactionName,
       workbook: reactionWorkbook,
-      workgroup: reactionWorkgroup,
+      workgroup_id: reactionWorkgroup,
       reactionID: oldReactionID,
       newReactionID: newReactionID,
     },
@@ -114,7 +114,7 @@ function cloneReaction() {
  */
 function newReactionCreate() {
   // creates new reaction if name and ID pass validation in the backend routes.
-  let workgroup = getVal("#active-workgroup");
+  let workgroup = getVal("#active-workgroup-id");
   let workbook = getVal("#active-workbook");
   let reactionName = getVal("#new-reaction-name");
   let reactionID = getVal("#new-reaction-id-input");
@@ -126,7 +126,7 @@ function newReactionCreate() {
     data: {
       reactionName: reactionName,
       reactionID: reactionID,
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
     },
     success: function (response) {
@@ -182,7 +182,7 @@ function getReactionImages(sortCriteria, workbook, workgroup) {
       dataType: "json",
       data: {
         sortCriteria: sortCriteria,
-        workgroup: workgroup,
+        workgroup_id: workgroup,
         workbook: workbook,
       },
       success: function (data) {
@@ -211,7 +211,7 @@ function getSmiles(sortCriteria, workbook, workgroup) {
       dataType: "json",
       data: {
         sortCriteria: sortCriteria,
-        workgroup: workgroup,
+        workgroup_id: workgroup,
         workbook: workbook,
       },
       success: function (data) {
@@ -240,7 +240,7 @@ function getRXNs(sortCriteria, workbook, workgroup) {
       dataType: "json",
       data: {
         sortCriteria: sortCriteria,
-        workgroup: workgroup,
+        workgroup_id: workgroup,
         workbook: workbook,
       },
       success: function (data) {
@@ -299,7 +299,7 @@ function sortReactionsByTime() {
  * Calls the export_data_pdf routes to open a page where all reactions schemes are in the PDF for the workbook
  */
 function getpdf() {
-  let workgroup = getVal("#active-workgroup");
+  let workgroup = getVal("#active-workgroup-id");
   let workbook = getVal("#active-workbook");
   let sortCriteria = getVal("#js-sort-crit");
   window
@@ -311,7 +311,7 @@ function getpdf() {
  * Calls the export_data_csv routes to prompt download of a csv with all reaction data for the workbook
  */
 function getcsv() {
-  let workgroup = getVal("#active-workgroup");
+  let workgroup = getVal("#active-workgroup-id");
   let workbook = getVal("#active-workbook");
   window.location = `/export_data/csv/${workgroup}/${workbook}`;
 }
@@ -325,7 +325,7 @@ function saveNewImages(sortCriteria, workbook, workgroup, images) {
     type: "post",
     data: {
       sortCriteria: sortCriteria,
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
       images: JSON.stringify(images),
     },
@@ -410,7 +410,7 @@ async function regenerateImages(sortCriteria, workbook, workgroup, images) {
  */
 async function showSavedReactionsImages() {
   let sortCriteria = getVal("#js-sort-crit");
-  let workgroup = getVal("#active-workgroup");
+  let workgroup = getVal("#active-workgroup-id");
   let workbook = getVal("#active-workbook");
 
   let images = await getReactionImages(sortCriteria, workbook, workgroup);

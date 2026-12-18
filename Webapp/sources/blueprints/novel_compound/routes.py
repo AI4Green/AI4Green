@@ -21,7 +21,7 @@ def novel_compound(workgroup, workbook) -> Response:
     or when a novel structure is drawn in the sketcher.
 
     Args:
-        workgroup: the name of the workgroup that the workbook belongs to
+        workgroup: the workgroup that the workbook belongs to, or its name
         workbook: the name of the workbook that we are looking for
 
     Returns:
@@ -73,7 +73,7 @@ def polymer_novel_compound(workgroup, workbook) -> Response:
     This function is triggered when a novel structure is drawn in the sketcher in polymer mode.
 
     Args:
-        workgroup: the name of the workgroup that the workbook belongs to
+        workgroup: the workgroup that the workbook belongs to, or its name
         workbook: the name of the workbook that we are looking for
 
     Returns:

@@ -876,7 +876,7 @@ function autofillReagentData(x) {
 function postReagentData(reagentName, x) {
   return new Promise(function (resolve) {
     let workbook = getVal($("#js-active-workbook"));
-    let workgroup = getVal($("#js-active-workgroup"));
+    let workgroup = getVal($("#js-active-workgroup-id"));
     $.ajax({
       url: "/_reagents",
       type: "post",
@@ -884,7 +884,7 @@ function postReagentData(reagentName, x) {
         reagent: reagentName,
         number: x,
         workbook: workbook,
-        workgroup: workgroup,
+        workgroup_id: workgroup,
       },
       dataType: "json",
       success: function (response) {
@@ -1309,7 +1309,7 @@ function autofillSolventData(x) {
 function postSolventData(solventName, x, reload = false) {
   return new Promise(function (resolve) {
     let workbook = getVal($("#js-active-workbook"));
-    let workgroup = getVal($("#js-active-workgroup"));
+    let workgroup = getVal($("#js-active-workgroup-id"));
     $.ajax({
       url: "/_solvents",
       type: "post",
@@ -1317,7 +1317,7 @@ function postSolventData(solventName, x, reload = false) {
         solvent: solventName,
         number: x,
         workbook: workbook,
-        workgroup: workgroup,
+        workgroup_id: workgroup,
       },
       dataType: "json",
       success: function (response) {

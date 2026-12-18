@@ -116,17 +116,16 @@ def reaction_files(
 
 def view_files():
     """Authenticates user as a workbook member or aborts. Gets the workgroup_name, workbook_name, and workbook."""
-    if request.method == "GET":
-        workgroup_name = request.args.get("workgroup")
-        workbook_name = request.args.get("workbook")
-    else:
-        workgroup_name = request.form["workgroup"]
-        workbook_name = request.form["workbook"]
+    data = request.args if request.method == "GET" else request.form
+    workgroup = services.workgroup.from_request(data)
+    workbook_name = data.get("workbook")
+    if workgroup is None:
+        abort(401)
     # validate user belongs to the workbook
     workbook = services.workbook.get_workbook_from_group_book_name_combination(
-        workgroup_name, workbook_name
+        workgroup, workbook_name
     )
-    abort_if_user_not_in_workbook(workgroup_name, workbook_name, workbook)
+    abort_if_user_not_in_workbook(workgroup, workbook_name, workbook)
 
 
 def edit_reaction(

@@ -1,4 +1,5 @@
 from functools import wraps
+from inspect import signature
 from typing import Any, Callable, Optional, Union
 
 from apiflask import abort
@@ -52,6 +53,18 @@ def _workgroup_id_from(kwargs: dict) -> Optional[models.WorkGroup]:
     return services.workgroup.get_or_404(workgroup_id)
 
 
+def _pass_workgroup(
+    f: Callable[..., Response], kwargs: dict, workgroup: models.WorkGroup
+) -> None:
+    """
+    Gives a view that takes a workgroup argument, but not a workgroup_id URL
+    variable, the workgroup found from a workgroup_id in the request, as the
+    name-based path gives it the workgroup's name.
+    """
+    if "workgroup_id" not in kwargs and "workgroup" in signature(f).parameters:
+        kwargs["workgroup"] = workgroup
+
+
 def _deny() -> Response:
     flash("You do not have permission to view this page")
     return redirect(url_for("main.index"))
@@ -96,6 +109,8 @@ def principal_investigator_required(
             workgroup = kwargs["workgroup"] = _get_from_request(
                 kwargs.get("workgroup"), "workgroup"
             )
+        else:
+            _pass_workgroup(f, kwargs, workgroup)
         if (
             services.workgroup.get_user_type(workgroup, current_user)
             != "principal_investigator"
@@ -130,6 +145,8 @@ def principal_investigator_or_senior_researcher_required(
             workgroup = kwargs["workgroup"] = _get_from_request(
                 kwargs.get("workgroup"), "workgroup"
             )
+        else:
+            _pass_workgroup(f, kwargs, workgroup)
         if services.workgroup.get_user_type(workgroup, current_user) not in [
             "principal_investigator",
             "senior_researcher",
@@ -162,6 +179,8 @@ def workgroup_member_required(f: Callable[..., Response]) -> Callable[..., Respo
             workgroup = kwargs["workgroup"] = _get_from_request(
                 kwargs.get("workgroup"), "workgroup"
             )
+        else:
+            _pass_workgroup(f, kwargs, workgroup)
         if not security_member_workgroup(workgroup):
             return _deny()
         return f(*args, **kwargs)
@@ -192,6 +211,8 @@ def workbook_member_required(f: Callable[..., Response]) -> Callable[..., Respon
                 workgroup = kwargs["workgroup"] = _get_from_request(
                     kwargs.get("workgroup"), "workgroup"
                 )
+            else:
+                _pass_workgroup(f, kwargs, workgroup)
             workbook = _get_from_request(kwargs.get("workbook"), "workbook")
             if workbook not in get_workbooks(workgroup):
                 return _deny()

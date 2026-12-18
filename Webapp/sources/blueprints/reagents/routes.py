@@ -19,7 +19,7 @@ def reagents() -> Response:
         request.form["reagent"]
     )  # gets the reagent from browser
     reagent = reagent.replace("\u00A0", " ")  # add back in space to search database
-    workgroup_name = str(request.form["workgroup"])
+    workgroup_name = services.workgroup.from_request(request.form)
     workbook_name = str(request.form["workbook"])
     workbook = services.workbook.get_workbook_from_group_book_name_combination(
         workgroup_name, workbook_name

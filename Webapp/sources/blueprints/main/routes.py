@@ -3,6 +3,7 @@ from typing import Literal
 
 from flask import (
     Response,
+    abort,
     current_app,
     flash,
     get_template_attribute,
@@ -21,6 +22,8 @@ from sources import models, services
 from sources.auxiliary import (
     get_notification_number,
     get_workgroups,
+    security_member_workgroup,
+    security_member_workgroup_workbook,
     security_pi_workgroup,
 )
 from sources.blueprints.auth.forms import LoginForm
@@ -93,22 +96,28 @@ def load_icons() -> Response:
     """
     selected = request.json.get("input")
     load_type = request.json.get("load_type")
+    # the focused workgroup: its id, or (until AB#258466 is done) its name
+    workgroup = services.workgroup.from_request(request.json)
     icon_names = []
     header = None
     bootstrap_icon = ""
+    if workgroup is None or not security_member_workgroup(workgroup):
+        abort(401)
     if load_type == "workgroup":
         workbooks = services.workbook.get_workbooks_from_user_group_combination(
-            selected
+            workgroup
         )
         icon_names = [i.name for i in workbooks]
-        header = "Workbooks in " + selected
+        header = "Workbooks in " + workgroup.name
         load_type = "workbook"
         bootstrap_icon = "bi bi-journal-text"
 
     elif load_type == "workbook":
+        if not security_member_workgroup_workbook(workgroup, selected):
+            abort(401)
         reactions = services.reaction.list_active_in_workbook(
             workbook=selected,
-            workgroup=request.json.get("activeWorkgroup"),
+            workgroup=workgroup,
             sort_crit="time",
         )
         icon_names = [i.reaction_id for i in reactions[:11]]
@@ -133,7 +142,8 @@ def get_marvinjs_key():
 
 
 @main_bp.route(
-    "/sketcher/<workgroup>/<workbook>/<reaction_id>/<tutorial>", methods=["GET", "POST"]
+    "/sketcher/<int:workgroup_id>/<workbook>/<reaction_id>/<tutorial>",
+    methods=["GET", "POST"],
 )
 @login_required
 @workbook_member_required
@@ -142,13 +152,13 @@ def get_marvinjs_key():
     description="Requires login and membership in the specified workbook.",
 )
 def sketcher(
-    workgroup: str, workbook: str, reaction_id: str, tutorial: Literal["yes", "no"]
+    workgroup_id: int, workbook: str, reaction_id: str, tutorial: Literal["yes", "no"]
 ) -> Response:
     """
     Renders the sketcher page with the given reaction ID.
 
     Args:
-        workgroup: the workgroup the reaction belongs to
+        workgroup_id: the id of the workgroup the reaction belongs to
         workbook: the workbook the reaction belongs to
         reaction_id: the reaction ID of the reaction to be loaded
         tutorial: whether the user is in tutorial mode
@@ -156,12 +166,17 @@ def sketcher(
     Returns:
         flask.Response The rendered sketcher page.
     """
+    workgroup = services.workgroup.get_or_404(workgroup_id)
     workbook_object = services.workbook.get_workbook_from_group_book_name_combination(
         workgroup, workbook
     )
+    if workbook_object is None:
+        abort(404)
     reaction = services.reaction.get_from_reaction_id_and_workbook_id(
         reaction_id, workbook_object.id
     )
+    if reaction is None:
+        abort(404)
     addenda = services.reaction.get_addenda(reaction)
 
     coshh_instance = services.coshh_forms.get_coshh_form_from_reaction_pk(reaction.id)
@@ -178,7 +193,8 @@ def sketcher(
         reaction=reaction,
         load_status=load_status,
         demo="not demo",
-        active_workgroup=workgroup,
+        active_workgroup=workgroup.name,
+        active_workgroup_id=workgroup.id,
         active_workbook=workbook,
         tutorial=tutorial,
         addenda=addenda,

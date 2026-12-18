@@ -415,7 +415,7 @@ function flagMassEfficiency() {
  */
 function generateReactionApprovalRequest() {
   let workbook = $("#js-active-workbook").val();
-  let workgroup = $("#js-active-workgroup").val();
+  let workgroup = $("#js-active-workgroup-id").val();
   let reactionId = $("#js-reaction-id").val();
 
   fetch("/reaction_approval/new_request", {
@@ -424,7 +424,7 @@ function generateReactionApprovalRequest() {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
       reactionID: reactionId,
     }),
@@ -447,7 +447,7 @@ function generateReactionApprovalRequest() {
  */
 function resubmitChanges(requestID) {
   let workbook = $("#js-active-workbook").val();
-  let workgroup = $("#js-active-workgroup").val();
+  let workgroup = $("#js-active-workgroup-id").val();
   let reactionId = $("#js-reaction-id").val();
   fetch("/reaction_approval/resubmit_request", {
     method: "PATCH",
@@ -456,7 +456,7 @@ function resubmitChanges(requestID) {
     },
     body: JSON.stringify({
       approvalID: requestID,
-      workgroup: workgroup,
+      workgroup_id: workgroup,
       workbook: workbook,
       reactionID: reactionId,
     }),
@@ -487,7 +487,7 @@ function approveReaction(requestID) {
     },
     body: JSON.stringify({
       approvalID: requestID,
-      workgroup: workgroup,
+      workgroup_id: workgroup,
     }),
   })
     .then((response) => response.json())

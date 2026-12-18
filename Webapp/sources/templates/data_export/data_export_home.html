@@ -14,8 +14,8 @@
                 <div class="form-group">
                     <label for="active-workgroup">Workgroup</label>
                     <select id="active-workgroup" class="form-control">
-                        {% for workgroup in workgroups %}
-                        <option value="{{ workgroup }}">{{ workgroup }}</option>
+                        {% for workgroup in user_workgroups %}
+                        <option value="{{ workgroup.id }}">{{ workgroup.name }}</option>
                         {% endfor %}
                     </select>
                 </div>

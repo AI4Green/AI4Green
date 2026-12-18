@@ -95,7 +95,7 @@ def request_response(token: str) -> Response:
     # check user is a required approver AND a PI in the workgroup
     if (
         current_user.Person in reaction_approval_request.required_approvers
-        and security_pi_workgroup(workgroup.name)
+        and security_pi_workgroup(workgroup)
     ):
         if reaction_approval_request.status.value == "PENDING":
             return render_template(
@@ -104,6 +104,7 @@ def request_response(token: str) -> Response:
                 load_status="loading",
                 demo="not demo",
                 active_workgroup=workgroup.name,
+                active_workgroup_id=workgroup.id,
                 active_workbook=workbook.name,
                 tutorial="no",
                 addenda=addenda,

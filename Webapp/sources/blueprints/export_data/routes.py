@@ -191,10 +191,9 @@ def export_permission():
     Returns:
         flask.Response: A JSON response with the status of the request
     """
-    if security_pi_workgroup(
-        request.json.get("workgroup") and request.json.get("workbook")
-    ) or security_member_workgroup_workbook(
-        request.json.get("workgroup"), request.json.get("workbook")
+    workgroup = services.workgroup.from_request(request.json)
+    if security_pi_workgroup(workgroup) or security_member_workgroup_workbook(
+        workgroup, request.json.get("workbook")
     ):
         return jsonify("permission accepted")
     else:
@@ -212,7 +211,7 @@ def get_reaction_id_list():
         flask.Response: A JSON response with the list of reaction
     """
     workbook = services.workbook.get_workbook_from_group_book_name_combination(
-        request.json["workgroup"], request.json["workbook"]
+        services.workgroup.from_request(request.json), request.json["workbook"]
     )
     if workbook:
         validated_reactions = [

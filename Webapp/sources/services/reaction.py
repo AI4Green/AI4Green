@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from typing import Dict, List, Union
+from typing import Dict, List, Optional, Union
 
 import pytz
 from flask import request
@@ -53,28 +53,45 @@ def get_current_from_request() -> models.Reaction:
     return reaction
 
 
+def _get_current_from(data) -> Optional[models.Reaction]:
+    """
+    Gets the current reaction from request data, aborting with 401 if the user
+    isn't a member of its workbook.
+
+    Args:
+        data: request.form, request.json or request.args, holding reactionID,
+            workbook, and workgroup_id (or, until AB#258466 is done, workgroup,
+            the workgroup's name)
+
+    Returns:
+        The reaction, or None if there is no such reaction.
+    """
+    reaction_id = str(data.get("reactionID"))
+    workbook_name = str(data.get("workbook"))
+    workgroup = services.workgroup.from_request(data)
+    if workgroup is None:
+        return None
+    workbook = services.workbook.get_workbook_from_group_book_name_combination(
+        workgroup, workbook_name
+    )
+    abort_if_user_not_in_workbook(workgroup, workbook_name, workbook)
+    if workbook is None:
+        return None
+    return (
+        db.session.query(models.Reaction)
+        .filter(models.Reaction.reaction_id == reaction_id)
+        .filter(models.Reaction.workbooks == workbook.id)
+        .first()
+    )
+
+
 def get_current_from_request_form() -> models.Reaction:
     """
     Gets the current reaction using the request.form variable
     Returns:
         Reaction that corresponds to data in request.form
     """
-    reaction_id = str(request.form["reactionID"])
-    workgroup_name = str(request.form["workgroup"])
-    workbook_name = str(request.form["workbook"])
-    workbook = services.workbook.get_workbook_from_group_book_name_combination(
-        workgroup_name, workbook_name
-    )
-    abort_if_user_not_in_workbook(workgroup_name, workbook_name, workbook)
-    return (
-        db.session.query(models.Reaction)
-        .filter(models.Reaction.reaction_id == reaction_id)
-        .join(models.WorkBook)
-        .filter(models.WorkBook.id == workbook.id)
-        .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup_name)
-        .first()
-    )
+    return _get_current_from(request.form)
 
 
 def get_current_from_request_json() -> models.Reaction:
@@ -83,22 +100,7 @@ def get_current_from_request_json() -> models.Reaction:
     Returns:
         Reaction that corresponds to data in request.json
     """
-    reaction_id = str(request.json["reactionID"])
-    workgroup_name = str(request.json["workgroup"])
-    workbook_name = str(request.json["workbook"])
-    workbook = services.workbook.get_workbook_from_group_book_name_combination(
-        workgroup_name, workbook_name
-    )
-    abort_if_user_not_in_workbook(workgroup_name, workbook_name, workbook)
-    return (
-        db.session.query(models.Reaction)
-        .filter(models.Reaction.reaction_id == reaction_id)
-        .join(models.WorkBook)
-        .filter(models.WorkBook.id == workbook.id)
-        .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup_name)
-        .first()
-    )
+    return _get_current_from(request.json)
 
 
 def get_current_from_request_args() -> models.Reaction:
@@ -107,22 +109,7 @@ def get_current_from_request_args() -> models.Reaction:
     Returns:
         Reaction that corresponds to data in request.args
     """
-    reaction_id = str(request.args.get("reactionID"))
-    workgroup_name = str(request.args.get("workgroup"))
-    workbook_name = str(request.args.get("workbook"))
-    workbook = services.workbook.get_workbook_from_group_book_name_combination(
-        workgroup_name, workbook_name
-    )
-    abort_if_user_not_in_workbook(workgroup_name, workbook_name, workbook)
-    return (
-        db.session.query(models.Reaction)
-        .filter(models.Reaction.reaction_id == reaction_id)
-        .join(models.WorkBook)
-        .filter(models.WorkBook.id == workbook.id)
-        .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup_name)
-        .first()
-    )
+    return _get_current_from(request.args)
 
 
 def list_recent() -> List[models.Reaction]:
@@ -179,14 +166,14 @@ def get_from_reaction_id_and_workbook_id(
 
 
 def list_active_in_workbook(
-    workbook: str, workgroup: str, sort_crit: str = "AZ"
+    workbook: str, workgroup: "services.workgroup.WorkGroupRef", sort_crit: str = "AZ"
 ) -> List[models.Reaction]:
     """
     Gets the active reactions for a workbook. Active means the reaction has not been deleted/archived.
 
     Args:
         workbook (str): The name of the workbook.
-        workgroup (str): The name of the workgroup.
+        workgroup: The workgroup, or its name.
         sort_crit (str, optional): The sorting criteria for the reaction list.
             Defaults to 'AZ' for alphabetical sorting.
 
@@ -201,7 +188,7 @@ def list_active_in_workbook(
         .join(models.WorkBook)
         .filter(models.WorkBook.name == workbook)
         .join(models.WorkGroup)
-        .filter(models.WorkGroup.name == workgroup)
+        .filter(services.workgroup.matches(workgroup))
     )
     if sort_crit == "time":
         reaction_list = query.order_by(models.Reaction.time_of_creation.desc()).all()
@@ -266,6 +253,7 @@ def to_dict(reaction_list: List[models.Reaction]) -> List[Dict]:
             "reaction_table_data": reaction.reaction_table_data,
             "summary_table_data": reaction.summary_table_data,
             "workgroup": reaction.WorkBook.WorkGroup.name,
+            "workgroup_id": reaction.WorkBook.WorkGroup.id,
             "workbook": reaction.WorkBook.name,
             "completion_status": reaction.complete,
             "reaction_id": reaction.reaction_id,
@@ -423,9 +411,9 @@ class ReactionApprovalRequestSubmission:
             reaction_approval_request (models.ReactionApprovalRequest | None): Initialized as None, to be set later.
         """
         self.requestor = services.person.from_current_user_email()
-        self.workgroup = services.workgroup.from_name(request.json.get("workgroup"))
+        self.workgroup = services.workgroup.from_request(request.json)
         self.workbook = services.workbook.get_workbook_from_group_book_name_combination(
-            self.workgroup.name, request.json.get("workbook")
+            self.workgroup, request.json.get("workbook")
         )
         self.reaction = get_current_from_request_json()
         self.reaction_approval_request = None
