@@ -18,7 +18,7 @@ def _get_from_request(
     input_value is returned
     Args:
         input_value: Value for variable from decorator function to return if request returns None
-        search_str: Variable name to search in request (either workbook or workgroup)
+        search_str: Variable name to search in request (workbook or workgroup_id)
 
     Returns:
         request.args.get(search_str) or request.form.get(search_str) if either is not None else input_value
@@ -40,8 +40,7 @@ def _workgroup_id_from(kwargs: dict) -> Optional[models.WorkGroup]:
         kwargs: the decorated view's URL variables
 
     Returns:
-        The workgroup, or None if no workgroup_id was given; callers then fall
-        back to the workgroup's name (until AB#258466 replaces names everywhere).
+        The workgroup, or None if no workgroup_id was given.
     """
     workgroup_id = _get_from_request(kwargs.get("workgroup_id"), "workgroup_id")
     if workgroup_id is None:
@@ -58,8 +57,7 @@ def _pass_workgroup(
 ) -> None:
     """
     Gives a view that takes a workgroup argument, but not a workgroup_id URL
-    variable, the workgroup found from a workgroup_id in the request, as the
-    name-based path gives it the workgroup's name.
+    variable, the workgroup found from a workgroup_id in the request.
     """
     if "workgroup_id" not in kwargs and "workgroup" in signature(f).parameters:
         kwargs["workgroup"] = workgroup
@@ -93,8 +91,7 @@ def principal_investigator_required(
         and redirects to homepage if they are not.
 
         The workgroup is given by its id, as a workgroup_id URL variable or in the
-        request's args or form, or (until AB#258466 is done) by its name, as a
-        workgroup URL variable or in the request's args or form.
+        request's args or form. Without one, access is denied.
 
         NOTE: redirect may fail if f returns json to front end
 
@@ -106,11 +103,8 @@ def principal_investigator_required(
     def decorated_function(*args: Any, **kwargs: Any):
         workgroup = _workgroup_id_from(kwargs)
         if workgroup is None:
-            workgroup = kwargs["workgroup"] = _get_from_request(
-                kwargs.get("workgroup"), "workgroup"
-            )
-        else:
-            _pass_workgroup(f, kwargs, workgroup)
+            return _deny()
+        _pass_workgroup(f, kwargs, workgroup)
         if (
             services.workgroup.get_user_type(workgroup, current_user)
             != "principal_investigator"
@@ -129,8 +123,7 @@ def principal_investigator_or_senior_researcher_required(
     and redirects to homepage if they are not.
 
     The workgroup is given by its id, as a workgroup_id URL variable or in the
-    request's args or form, or (until AB#258466 is done) by its name, as a
-    workgroup URL variable or in the request's args or form.
+    request's args or form. Without one, access is denied.
 
     NOTE: redirect may fail if f returns json to front end
 
@@ -142,11 +135,8 @@ def principal_investigator_or_senior_researcher_required(
     def decorated_function(*args: Any, **kwargs: Any):
         workgroup = _workgroup_id_from(kwargs)
         if workgroup is None:
-            workgroup = kwargs["workgroup"] = _get_from_request(
-                kwargs.get("workgroup"), "workgroup"
-            )
-        else:
-            _pass_workgroup(f, kwargs, workgroup)
+            return _deny()
+        _pass_workgroup(f, kwargs, workgroup)
         if services.workgroup.get_user_type(workgroup, current_user) not in [
             "principal_investigator",
             "senior_researcher",
@@ -163,8 +153,7 @@ def workgroup_member_required(f: Callable[..., Response]) -> Callable[..., Respo
         not.
 
         The workgroup is given by its id, as a workgroup_id URL variable or in the
-        request's args or form, or (until AB#258466 is done) by its name, as a
-        workgroup URL variable or in the request's args or form.
+        request's args or form. Without one, access is denied.
 
         NOTE: redirect may fail if f returns json to front end
 
@@ -176,11 +165,8 @@ def workgroup_member_required(f: Callable[..., Response]) -> Callable[..., Respo
     def decorated_function(*args: Any, **kwargs: Any):
         workgroup = _workgroup_id_from(kwargs)
         if workgroup is None:
-            workgroup = kwargs["workgroup"] = _get_from_request(
-                kwargs.get("workgroup"), "workgroup"
-            )
-        else:
-            _pass_workgroup(f, kwargs, workgroup)
+            return _deny()
+        _pass_workgroup(f, kwargs, workgroup)
         if not security_member_workgroup(workgroup):
             return _deny()
         return f(*args, **kwargs)
@@ -194,8 +180,7 @@ def workbook_member_required(f: Callable[..., Response]) -> Callable[..., Respon
         and redirects to homepage if they are not.
 
         The workgroup is given by its id, as a workgroup_id URL variable or in the
-        request's args or form, or (until AB#258466 is done) by its name, as a
-        workgroup URL variable or in the request's args or form.
+        request's args or form. Without one, access is denied.
 
         NOTE: redirect may fail if f returns json to front end
 
@@ -208,11 +193,8 @@ def workbook_member_required(f: Callable[..., Response]) -> Callable[..., Respon
         if not _is_demo():
             workgroup = _workgroup_id_from(kwargs)
             if workgroup is None:
-                workgroup = kwargs["workgroup"] = _get_from_request(
-                    kwargs.get("workgroup"), "workgroup"
-                )
-            else:
-                _pass_workgroup(f, kwargs, workgroup)
+                return _deny()
+            _pass_workgroup(f, kwargs, workgroup)
             workbook = _get_from_request(kwargs.get("workbook"), "workbook")
             if workbook not in get_workbooks(workgroup):
                 return _deny()

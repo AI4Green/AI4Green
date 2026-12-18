@@ -90,27 +90,25 @@ def get_workgroups() -> List[str]:
     return [workgroup.name for workgroup in get_user_workgroups()]
 
 
-def get_workbooks(workgroup: Union[str, models.WorkGroup]) -> List[str]:
+def get_workbooks(workgroup: Optional[models.WorkGroup]) -> List[str]:
     """
     Get a list of workbooks for a given workgroup, for the current user.
 
     Args:
-        workgroup: the workgroup, or its name
+        workgroup: the workgroup, or None, which has no workbooks
 
     Returns:
         List of workbook names
     """
+    if workgroup is None:
+        return []
     workbooks = (
         db.session.query(models.WorkBook)
         .join(models.WorkGroup)
         .join(models.t_Person_WorkBook)
         .join(models.Person)
         .join(models.User)
-        .filter(
-            models.WorkGroup.id == workgroup.id
-            if isinstance(workgroup, models.WorkGroup)
-            else models.WorkGroup.name == workgroup
-        )
+        .filter(models.WorkGroup.id == workgroup.id)
         .filter(models.User.email == current_user.email)
         .all()
     )
@@ -150,86 +148,50 @@ def sanitise_user_input(input: str) -> str:
     return " ".join(input.split())
 
 
-def security_pi_sr_workgroup(workgroup_name: str) -> bool:
-    """
-    Checks if a user is a pi or sr of workgroup.
-
-    Args:
-        workgroup_name: name of the workgroup to check
-
-    returns:
-        True if user meets the criteria.
-    """
-    workgroups = []
-    pi = (
-        db.session.query(models.WorkGroup.name)
-        .join(models.t_Person_WorkGroup)
-        .join(models.Person)
-        .join(models.User)
-        .filter(models.User.email == current_user.email)
-        .all()
-    )
-    workgroups.extend(pi)
-
-    sr = (
-        db.session.query(models.WorkGroup.name)
-        .join(models.t_Person_WorkGroup_2)
-        .join(models.Person)
-        .join(models.User)
-        .filter(models.User.email == current_user.email)
-        .all()
-    )
-    workgroups.extend(sr)
-
-    return workgroup_name in [i.name for i in workgroups]
-
-
 def security_member_workgroup_workbook(
-    workgroup_name: Union[str, models.WorkGroup], workbook_name: str
+    workgroup: Optional[models.WorkGroup], workbook_name: str
 ) -> bool:
     """
     Checks if the current user is a member of a given workgroup and workbook.
 
     Args:
-        workgroup_name: The workgroup to check, or its name.
+        workgroup: The workgroup to check.
         workbook_name: Name of the workbook to check.
 
     Returns:
         True if the user meets the criteria.
     """
-    return security_member_workgroup(workgroup_name) and (
-        workbook_name in get_workbooks(workgroup_name)
+    return security_member_workgroup(workgroup) and (
+        workbook_name in get_workbooks(workgroup)
     )
 
 
-def security_member_workgroup(workgroup_name: Union[str, models.WorkGroup]) -> bool:
+def security_member_workgroup(workgroup: Optional[models.WorkGroup]) -> bool:
     """
     Checks if the current user is a member of a given workgroup.
 
     Args:
-        workgroup_name: The workgroup to check, or its name.
+        workgroup: The workgroup to check.
 
     Returns:
         True if the user meets the criteria.
     """
-    if isinstance(workgroup_name, models.WorkGroup):
-        return workgroup_name.id in {
-            workgroup.id for workgroup in get_user_workgroups()
-        }
-    return workgroup_name in get_workgroups()
+    if workgroup is None:
+        return False
+    return workgroup.id in {member.id for member in get_user_workgroups()}
 
 
-def security_pi_workgroup(workgroup_name: Union[str, models.WorkGroup, None]) -> bool:
+def security_pi_workgroup(workgroup: Optional[models.WorkGroup]) -> bool:
     """
     Checks if the current user a is a PI of a given workgroup.
 
     Args:
-        workgroup_name: The workgroup to check, or its name.
+        workgroup: The workgroup to check.
 
     Returns:
         True if the user meets the criteria.
     """
-    if workgroup_name is None:
+    if workgroup is None:
         return False
     workgroups = (
         db.session.query(models.WorkGroup)
@@ -239,9 +201,7 @@ def security_pi_workgroup(workgroup_name: Union[str, models.WorkGroup, None]) ->
         .filter(models.User.email == current_user.email)
         .all()
     )
-    if isinstance(workgroup_name, models.WorkGroup):
-        return workgroup_name.id in [i.id for i in workgroups]
-    return workgroup_name in [i.name for i in workgroups]
+    return workgroup.id in [i.id for i in workgroups]
 
 
 def get_all_workgroup_members(
@@ -334,7 +294,7 @@ workgroup_dict = make_workgroup_dict()
 
 
 def abort_if_user_not_in_workbook(
-    workgroup_name: Union[str, models.WorkGroup, None],
+    workgroup_name: Optional[models.WorkGroup],
     workbook_name: str,
     workbook: Optional[models.WorkBook],
 ):

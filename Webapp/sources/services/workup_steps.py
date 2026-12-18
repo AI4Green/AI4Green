@@ -610,7 +610,7 @@ def _accessible_workbook_ids(workbook: models.WorkBook) -> List[int]:
     return [
         wb.id
         for wb in services.workbook.get_workbooks_from_user_group_combination(
-            workbook.WorkGroup.name
+            workbook.WorkGroup
         )
     ]
 

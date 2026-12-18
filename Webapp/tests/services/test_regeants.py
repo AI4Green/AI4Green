@@ -1,5 +1,5 @@
 from flask.testing import FlaskClient
-from tests.utils import assert_expected_values, login
+from tests.utils import assert_expected_values, login, main_workgroup_id
 
 
 def test_reagent_name_non_existent(client: FlaskClient):
@@ -7,7 +7,7 @@ def test_reagent_name_non_existent(client: FlaskClient):
     login(client)
     # Define form data to send in the request
     form_data = {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": main_workgroup_id(client.application),
         "workbook": "Test-Workbook",
         "reagent": "Tes",
         "number": "1",
@@ -36,7 +36,7 @@ def test_reagent_cas_non_existent(client: FlaskClient):
     login(client)
     # Define form data to send in the request
     form_data = {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": main_workgroup_id(client.application),
         "workbook": "Test-Workbook",
         "reagent": "999-09-1",
         "number": "1",
@@ -55,7 +55,7 @@ def test_reagent_compound_table(client: FlaskClient):
     login(client)
     # Define form data to send in the request
     form_data = {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": main_workgroup_id(client.application),
         "workbook": "Test-Workbook",
         "reagent": "Testide",
         "number": "1",

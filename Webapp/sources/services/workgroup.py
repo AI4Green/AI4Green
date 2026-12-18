@@ -1,5 +1,5 @@
 import re
-from typing import Any, List, Mapping, Optional, Union
+from typing import Any, List, Mapping, Optional
 
 from flask import abort
 from sources import models, services
@@ -18,7 +18,10 @@ def list_all() -> List[models.WorkGroup]:
 
 
 def from_name(name: str) -> models.WorkGroup:
-    """Returns the database workgroup object from the name"""
+    """
+    Returns the first workgroup with this name. Names are unique only within an
+    institution, so the app finds workgroups by id: this is for tests and scripts.
+    """
     return (
         db.session.query(models.WorkGroup).filter(models.WorkGroup.name == name).first()
     )
@@ -45,22 +48,15 @@ def get_or_404(workgroup_id: int) -> models.WorkGroup:
     return workgroup
 
 
-WorkGroupRef = Union[str, models.WorkGroup]
-"""A workgroup, or its name. Names are being replaced by workgroups (AB#258466)."""
-
-
-def matches(workgroup: WorkGroupRef):
-    """The filter that selects the given workgroup, by id when it is one, else by name."""
-    if isinstance(workgroup, models.WorkGroup):
-        return models.WorkGroup.id == workgroup.id
-    return models.WorkGroup.name == workgroup
+def matches(workgroup: models.WorkGroup):
+    """The filter that selects the given workgroup."""
+    return models.WorkGroup.id == workgroup.id
 
 
 def from_request(data: Mapping[str, Any]) -> Optional[models.WorkGroup]:
     """
     The workgroup that request data (request.form, request.args or request.json)
-    names: by its workgroup_id, or else (until AB#258466 is done) by the name in
-    its workgroup field.
+    names by its workgroup_id.
 
     Args:
         data: the request data
@@ -71,20 +67,19 @@ def from_request(data: Mapping[str, Any]) -> Optional[models.WorkGroup]:
     if data is None:
         return None
     workgroup_id = data.get("workgroup_id")
-    if workgroup_id not in (None, ""):
-        try:
-            return from_id(int(workgroup_id))
-        except (TypeError, ValueError):
-            return None
-    name = data.get("workgroup")
-    return from_name(name) if name not in (None, "") else None
+    if workgroup_id in (None, ""):
+        return None
+    try:
+        return from_id(int(workgroup_id))
+    except (TypeError, ValueError):
+        return None
 
 
-def get_workgroup_pi(workgroup_name: WorkGroupRef) -> List[models.User]:
+def get_workgroup_pi(workgroup: models.WorkGroup) -> List[models.User]:
     """
     Gets a list of all Principal Investigator users for the specified workgroup
     Args:
-        workgroup_name: the workgroup to search, or its name
+        workgroup: the workgroup to search
 
     Returns:
         models.User, list of Users that are Principal Investigators for the specified workgroup
@@ -95,16 +90,16 @@ def get_workgroup_pi(workgroup_name: WorkGroupRef) -> List[models.User]:
         .join(models.Person)
         .join(models.t_Person_WorkGroup)
         .join(models.WorkGroup)
-        .filter(matches(workgroup_name))
+        .filter(matches(workgroup))
         .all()
     )
 
 
-def get_workgroup_sr(workgroup_name: WorkGroupRef) -> List[models.User]:
+def get_workgroup_sr(workgroup: models.WorkGroup) -> List[models.User]:
     """
     Gets a list of all Senior Researcher users for the specified workgroup
     Args:
-        workgroup_name: the workgroup to search, or its name
+        workgroup: the workgroup to search
 
     Returns:
         models.User, list of Users that are Senior Researchers for the specified workgroup
@@ -115,16 +110,16 @@ def get_workgroup_sr(workgroup_name: WorkGroupRef) -> List[models.User]:
         .join(models.Person)
         .join(models.t_Person_WorkGroup_2)
         .join(models.WorkGroup)
-        .filter(matches(workgroup_name))
+        .filter(matches(workgroup))
         .all()
     )
 
 
-def get_workgroup_sm(workgroup_name: WorkGroupRef) -> List[models.User]:
+def get_workgroup_sm(workgroup: models.WorkGroup) -> List[models.User]:
     """
     Gets a list of all Standard Member users for the specified workgroup
     Args:
-        workgroup_name: the workgroup to search, or its name
+        workgroup: the workgroup to search
 
     Returns:
         models.User, list of Users that are Standard Members for the specified workgroup
@@ -135,16 +130,16 @@ def get_workgroup_sm(workgroup_name: WorkGroupRef) -> List[models.User]:
         .join(models.Person)
         .join(models.t_Person_WorkGroup_3)
         .join(models.WorkGroup)
-        .filter(matches(workgroup_name))
+        .filter(matches(workgroup))
         .all()
     )
 
 
-def get_user_type(workgroup_name: WorkGroupRef, user: models.User) -> Optional[str]:
+def get_user_type(workgroup: models.WorkGroup, user: models.User) -> Optional[str]:
     """
     Returns the user type of the current user in the specified workgroup
     Args:
-        workgroup_name: the workgroup to search, or its name
+        workgroup: the workgroup to search
         user: models.User, the user for which to check membership
 
     Returns:
@@ -152,41 +147,44 @@ def get_user_type(workgroup_name: WorkGroupRef, user: models.User) -> Optional[s
     """
     user_type = None
 
-    pi_list = get_workgroup_pi(workgroup_name)
+    pi_list = get_workgroup_pi(workgroup)
     if user.email in [user.email for user in pi_list]:
         user_type = "principal_investigator"
 
-    sr_list = get_workgroup_sr(workgroup_name)
+    sr_list = get_workgroup_sr(workgroup)
     if user.email in [user.email for user in sr_list]:
         user_type = "senior_researcher"
 
-    sm_list = get_workgroup_sm(workgroup_name)
+    sm_list = get_workgroup_sm(workgroup)
     if user.email in [user.email for user in sm_list]:
         user_type = "standard_member"
 
     return user_type
 
 
-def verify_wg_name(workgroup_name: str, new_name: str) -> str:
+def verify_wg_name(workgroup: models.WorkGroup, new_name: str) -> str:
     """
-    Verifies a name input is unique, and contains only alphanumeric characters.
-        The new name is stripped of spaces, and lowered to be entirely lowercase. Likewise, all
-        names in database are lowered to check for duplicates.
+    Verifies a new name for a workgroup is unique within its institution, and
+    contains only alphanumeric characters, spaces and dashes. Names are compared
+    ignoring case, spaces and dashes.
     Args:
-            workgroup_name: str, the current workgroup name
+            workgroup: the workgroup being renamed
             new_name: str, the user input name which requires verification
     Returns:
             name: str, if passes all checks, the name is returned for use
             feedback: str, if check is flagged, feedback is returned with info
     """
     feedback = None
-    name_without_spaces = new_name.replace(" ", "")
+    normalised = services.utils.remove_spaces_and_dashes(new_name).lower()
+    stored = func.lower(
+        func.replace(func.replace(models.WorkGroup.name, " ", ""), "-", "")
+    )
     duplicates = (
         db.session.query(models.WorkGroup)
         .filter(
-            func.lower(func.replace(models.WorkGroup.name, " ", ""))
-            == func.lower(name_without_spaces),
-            models.WorkGroup.name != workgroup_name,
+            models.WorkGroup.institution == workgroup.institution,
+            models.WorkGroup.id != workgroup.id,
+            stored == normalised,
         )
         .first()
     )

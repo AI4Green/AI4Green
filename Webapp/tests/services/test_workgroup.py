@@ -94,20 +94,69 @@ def test_get_or_404(app):
             services.workgroup.get_or_404(999999)
 
 
-def test_roles_are_found_by_workgroup_or_name(app):
-    """The role lookups accept a workgroup as well as its name, and agree."""
+def test_roles_are_found_by_workgroup(app):
+    """The role lookups take the workgroup itself."""
     from sources import models, services
     from sources.extensions import db
 
     with app.app_context():
         workgroup = services.workgroup.from_name("Test-Workgroup")
         user = db.session.query(models.User).filter_by(username="test_username").one()
-        assert services.workgroup.get_workgroup_pi(workgroup) == (
-            services.workgroup.get_workgroup_pi("Test-Workgroup")
-        )
+        assert [pi.id for pi in services.workgroup.get_workgroup_pi(workgroup)] == [
+            user.id
+        ]
         assert services.workgroup.get_user_type(workgroup, user) == (
             "principal_investigator"
         )
+
+
+# --- names unique per institution (AB#258466) ----------------------------------
+
+
+def _workgroup_in(institution_id: int, name: str):
+    from sources import models
+
+    workgroup = models.WorkGroup.create(
+        name=name,
+        institution=institution_id,
+        principal_investigator=[db.session.query(models.Person).first()],
+        approved=True,
+    )
+    db.session.commit()
+    return workgroup
+
+
+def test_a_name_used_in_another_institution_is_free(app: Flask):
+    from tests.services.test_institutions_api import _institution
+
+    institution = _institution(app)
+    with app.app_context():
+        workgroup = services.workgroup.from_name("Test-Workgroup")
+        elsewhere = _workgroup_in(institution["id"], "Elsewhere Lab")
+        assert (
+            services.workgroup.verify_wg_name(workgroup, "Elsewhere Lab")
+            == "Elsewhere Lab"
+        )
+        db.session.delete(elsewhere)
+        db.session.commit()
+
+
+def test_a_name_used_in_the_same_institution_is_taken(app: Flask):
+    with app.app_context():
+        workgroup = services.workgroup.from_name("Test-Workgroup")
+        neighbour = _workgroup_in(workgroup.institution, "Neighbour Lab")
+        for name in ("Neighbour Lab", "neighbour-lab", "NEIGHBOURLAB"):
+            assert (
+                services.workgroup.verify_wg_name(workgroup, name)
+                == "Workgroup name already exists"
+            )
+        # a workgroup keeps its own name, or changes its case
+        assert (
+            services.workgroup.verify_wg_name(workgroup, "test-workgroup")
+            == "test-workgroup"
+        )
+        db.session.delete(neighbour)
+        db.session.commit()
 
 
 def test_the_users_workgroups_and_membership_by_workgroup(

@@ -3,14 +3,17 @@ from typing import List, Optional
 
 from bs4 import BeautifulSoup
 from flask.testing import FlaskClient
-from tests.utils import assert_expected_values, login
+from tests.utils import assert_expected_values, login, main_workgroup_id
 
 
 def test_autoupdate_reaction_table_compounds_present(client: FlaskClient):
     login(client)
 
     # compounds are in the db
-    data = get_test_data(reaction_smiles="C.CC>>CP.CCP")
+    data = get_test_data(
+        reaction_smiles="C.CC>>CP.CCP",
+        workgroup_id=main_workgroup_id(client.application),
+    )
 
     response = client.post("/autoupdate_reaction_table", json=data)
 
@@ -21,7 +24,8 @@ def test_autoupdate_reaction_table_ionic_reactions(client: FlaskClient):
     login(client)
 
     data = get_test_data(
-        reaction_smiles="CC(C(=O)N1CCCC1C(=O)OC(C)(C)C)[N+]([O-])=O.F[B-](F)(F)F.FC1=CC=C(C=C1)[Bi+](C1=CC=C(F)C=C1)(C1=CC=C(F)C=C1)C1=CC=C(F)C=C1>>CC(C)(C)OC(=O)C1CCCN1C(=O)[C@@](C)(C1=CC=C(F)C=C1)[N+]([O-])=O |f:1.2|"
+        workgroup_id=main_workgroup_id(client.application),
+        reaction_smiles="CC(C(=O)N1CCCC1C(=O)OC(C)(C)C)[N+]([O-])=O.F[B-](F)(F)F.FC1=CC=C(C=C1)[Bi+](C1=CC=C(F)C=C1)(C1=CC=C(F)C=C1)C1=CC=C(F)C=C1>>CC(C)(C)OC(=O)C1CCCN1C(=O)[C@@](C)(C1=CC=C(F)C=C1)[N+]([O-])=O |f:1.2|",
     )
 
     response = client.post("/autoupdate_reaction_table", json=data)
@@ -35,7 +39,8 @@ def test_autoupdate_reaction_table_ionic_reactions(client: FlaskClient):
 
     # replace first compound with a db compound
     data2 = get_test_data(
-        reaction_smiles="C.F[B-](F)(F)F.FC1=CC=C(C=C1)[Bi+](C1=CC=C(F)C=C1)(C1=CC=C(F)C=C1)C1=CC=C(F)C=C1>>CC(C)(C)OC(=O)C1CCCN1C(=O)[C@@](C)(C1=CC=C(F)C=C1)[N+]([O-])=O |f:1.2|"
+        workgroup_id=main_workgroup_id(client.application),
+        reaction_smiles="C.F[B-](F)(F)F.FC1=CC=C(C=C1)[Bi+](C1=CC=C(F)C=C1)(C1=CC=C(F)C=C1)C1=CC=C(F)C=C1>>CC(C)(C)OC(=O)C1CCCN1C(=O)[C@@](C)(C1=CC=C(F)C=C1)[N+]([O-])=O |f:1.2|",
     )
     response2 = client.post("/autoupdate_reaction_table", json=data2)
 
@@ -47,7 +52,8 @@ def test_autoupdate_reaction_table_ionic_reactions(client: FlaskClient):
 
     # replace first compound with a db compound
     data3 = get_test_data(
-        reaction_smiles="C.CC>>CC(C)(C)OC(=O)C1CCCN1C(=O)[C@@](C)(C1=CC=C(F)C=C1)[N+]([O-])=O |f:1.2|"
+        workgroup_id=main_workgroup_id(client.application),
+        reaction_smiles="C.CC>>CC(C)(C)OC(=O)C1CCCN1C(=O)[C@@](C)(C1=CC=C(F)C=C1)[N+]([O-])=O |f:1.2|",
     )
     response3 = client.post("/autoupdate_reaction_table", json=data3)
 
@@ -83,7 +89,9 @@ def test_autoupdate_reaction_table_compounds_polymer_reactions(client: FlaskClie
     ]
 
     for smi in polymer_smiles:
-        data = get_test_data(reaction_smiles=smi)
+        data = get_test_data(
+            reaction_smiles=smi, workgroup_id=main_workgroup_id(client.application)
+        )
         response = client.post("/autoupdate_reaction_table", json=data)
         assert response.status_code == 200, f"error with polymer smiles: {smi}"
 
@@ -92,7 +100,7 @@ def get_test_data(
     reaction_smiles: str,
     demo: str = "not%20demo",
     tutorial: str = "no",
-    workgroup: str = "Test-Workgroup",
+    workgroup_id: Optional[int] = None,
     workbook: str = "Test-Workbook",
     reaction_id: str = "TW1-001",
     polymer: str = "false",
@@ -107,7 +115,7 @@ def get_test_data(
         "reaction_smiles": reaction_smiles,
         "demo": demo,
         "tutorial": tutorial,
-        "workgroup": workgroup,
+        "workgroup_id": workgroup_id,
         "workbook": workbook,
         "reaction_id": reaction_id,
         "polymer": polymer,

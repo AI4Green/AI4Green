@@ -60,32 +60,40 @@ def setup_user_type_mocker(mocker: MockFixture, user_type: str):
     mock_get_user_type.return_value = user_type
 
 
-def check_response_success(app: Flask, decorated_function: mock_function, workgroup="Test-Workgroup", workbook=None):
+def _request_for(app: Flask, workgroup_id=None):
+    """A request context giving the workgroup's id, as the app's pages send it"""
+    if workgroup_id is None:
+        with app.app_context():
+            workgroup_id = _workgroup_id()
+    return app.test_request_context(query_string={"workgroup_id": workgroup_id})
+
+
+def check_response_success(app: Flask, decorated_function: mock_function, workgroup_id=None, workbook=None):
     """
     Checks that the decorator applied to the mock function allows user through
     Args:
         app (Flask): Flask application
         decorated_function (mock_function): instance of mock_function() with applied security decorator
-        workgroup (str): name of workgroup
+        workgroup_id (int): id of workgroup, Test-Workgroup's by default
         workbook (str): name of workbook
     """
-    with app.test_request_context():
-        response = decorated_function(workgroup=workgroup, workbook=workbook)
+    with _request_for(app, workgroup_id):
+        response = decorated_function(workbook=workbook)
         assert response.status_code == 200
         assert response.json == "Access Granted"
 
 
-def check_response_failed(app: Flask, decorated_function: mock_function, workgroup="Test-Workgroup", workbook=None):
+def check_response_failed(app: Flask, decorated_function: mock_function, workgroup_id=None, workbook=None):
     """
     Checks that the decorator applied to the mock function redirects user to homepage
     Args:
         app (Flask): Flask application
         decorated_function (mock_function): instance of mock_function() with applied security decorator
-        workgroup (str): name of workgroup
+        workgroup_id (int): id of workgroup, Test-Workgroup's by default
         workbook (str): name of workbook
     """
-    with app.test_request_context():
-        response = decorated_function(workgroup=workgroup, workbook=workbook)
+    with _request_for(app, workgroup_id):
+        response = decorated_function(workbook=workbook)
         assert response.status_code == 302
         assert response.location == url_for("main.index")
 
@@ -130,7 +138,7 @@ def test_workgroup_member_required(client: FlaskClient, app: Flask):
         check_response_success(app, decorated_function)
 
         # check a workgroup the user is not a member of
-        check_response_failed(app, decorated_function, workgroup="Other-Workgroup")
+        check_response_failed(app, decorated_function, _other_workgroup_id())
 
 
 def test_workbook_member_required(client: FlaskClient,app: Flask):
@@ -161,6 +169,9 @@ def _workgroup_id(name: str = "Test-Workgroup") -> int:
 
 def _other_workgroup_id() -> int:
     """A workgroup the test user doesn't belong to."""
+    existing = services.workgroup.from_name("Other-Workgroup")
+    if existing is not None:
+        return existing.id
     other = (
         db.session.query(models.Person)
         .join(models.User)
@@ -251,3 +262,24 @@ def test_workbook_member_required_by_id(client: FlaskClient, app: Flask):
                 ).status_code
                 == 302
             )
+
+
+def test_a_workgroup_name_is_not_enough(client: FlaskClient, app: Flask):
+    """Without a workgroup_id, access is denied, even given a workgroup's name"""
+    with app.app_context(), client:
+        login(client)
+        for decorator in (
+            workgroup_member_required,
+            principal_investigator_required,
+            principal_investigator_or_senior_researcher_required,
+            workbook_member_required,
+        ):
+            with app.test_request_context(
+                query_string={
+                    "workgroup": "Test-Workgroup",
+                    "workbook": "Test-Workbook",
+                }
+            ):
+                response = decorator(mock_view_by_id)()
+                assert response.status_code == 302
+                assert response.location == url_for("main.index")

@@ -2,7 +2,7 @@ from flask import Flask, json
 from flask.testing import FlaskClient
 from sources import services
 from sources.services.polymer_novel_compound import find_canonical_repeats
-from tests.utils import login
+from tests.utils import login, main_workgroup_id
 
 
 def test_novel_compound_sketcher(app: Flask, client: FlaskClient):
@@ -10,7 +10,7 @@ def test_novel_compound_sketcher(app: Flask, client: FlaskClient):
     login(client)
     # Define form data to send in the request
     form_data = {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": main_workgroup_id(client.application),
         "workbook": "Test-Workbook",
         "name": "A Novel compound",
         "source": "sketcher",
@@ -31,7 +31,7 @@ def test_novel_compound_sketcher(app: Flask, client: FlaskClient):
     # confirm compound is in database
     with app.app_context():
         workbook = services.workbook.get_workbook_from_group_book_name_combination(
-            "Test-Workgroup", "Test-Workbook"
+            services.workgroup.from_name("Test-Workgroup"), "Test-Workbook"
         )
 
         new_compound = services.novel_compound.from_inchi_and_workbook(
@@ -45,7 +45,7 @@ def test_polymer_novel_compound_sketcher(app: Flask, client: FlaskClient):
     login(client)
     # Define form data to send in the request
     form_data = {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": main_workgroup_id(client.application),
         "workbook": "Test-Workbook",
         "name": "A Polymer Novel compound",
         "source": "sketcher",
@@ -66,7 +66,7 @@ def test_polymer_novel_compound_sketcher(app: Flask, client: FlaskClient):
     # confirm compound is in database
     with app.app_context():
         workbook = services.workbook.get_workbook_from_group_book_name_combination(
-            "Test-Workgroup", "Test-Workbook"
+            services.workgroup.from_name("Test-Workgroup"), "Test-Workbook"
         )
 
         new_compound = services.polymer_novel_compound.from_smiles_and_workbook(
@@ -80,7 +80,7 @@ def test_novel_compound_solvent(app: Flask, client: FlaskClient):
     login(client)
     # Define form data to send in the request
     form_data = {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": main_workgroup_id(client.application),
         "workbook": "Test-Workbook",
         "name": "A Novel solvent",
         "source": "table",
@@ -101,7 +101,7 @@ def test_novel_compound_solvent(app: Flask, client: FlaskClient):
     # confirm compound is in database, has the right flag, and is linked to a novel compound table entry
     with app.app_context():
         workbook = services.workbook.get_workbook_from_group_book_name_combination(
-            "Test-Workgroup", "Test-Workbook"
+            services.workgroup.from_name("Test-Workgroup"), "Test-Workbook"
         )
 
         solvent_list = services.solvent.get_workbook_list(workbook)
@@ -117,7 +117,7 @@ def test_novel_compound_table_all_data(app: Flask, client: FlaskClient):
     login(client)
     # Define form data to send in the request
     form_data = {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": main_workgroup_id(client.application),
         "workbook": "Test-Workbook",
         "name": "A Novel Reagent",
         "source": "table",
@@ -138,7 +138,7 @@ def test_novel_compound_table_all_data(app: Flask, client: FlaskClient):
     # confirm compound is in database
     with app.app_context():
         workbook = services.workbook.get_workbook_from_group_book_name_combination(
-            "Test-Workgroup", "Test-Workbook"
+            services.workgroup.from_name("Test-Workgroup"), "Test-Workbook"
         )
 
         new_compound = services.novel_compound.from_inchi_and_workbook(

@@ -10,7 +10,7 @@ from sources.services.file_attachments import (
     BaseFileUploader,
     validate_upload,
 )
-from tests.utils import login
+from tests.utils import login, main_workgroup_id
 from werkzeug.datastructures import FileStorage
 
 IN_GITHUB_ACTIONS = os.getenv("GITHUB_ACTIONS") == "true"
@@ -24,7 +24,7 @@ def test_reaction_file_attachment_upload_successful(
     login(client)
     # Define form data to send in the request
     form_data = {
-        "workgroup": "Test-Workgroup",
+        "workgroup_id": main_workgroup_id(client.application),
         "workbook": "Test-Workbook",
         "reactionID": "TW1-001",
         "file": (io.BytesIO(b"abcdef"), "the test mona lisa.jpg"),

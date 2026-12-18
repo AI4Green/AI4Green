@@ -61,8 +61,7 @@ def _get_current_from(data) -> Optional[models.Reaction]:
 
     Args:
         data: request.form, request.json or request.args, holding reactionID,
-            workbook, and workgroup_id (or, until AB#258466 is done, workgroup,
-            the workgroup's name)
+            workbook, and workgroup_id
 
     Returns:
         The reaction, or None if there is no such reaction.
@@ -167,14 +166,14 @@ def get_from_reaction_id_and_workbook_id(
 
 
 def list_active_in_workbook(
-    workbook: str, workgroup: "services.workgroup.WorkGroupRef", sort_crit: str = "AZ"
+    workbook: str, workgroup: models.WorkGroup, sort_crit: str = "AZ"
 ) -> List[models.Reaction]:
     """
     Gets the active reactions for a workbook. Active means the reaction has not been deleted/archived.
 
     Args:
         workbook (str): The name of the workbook.
-        workgroup: The workgroup, or its name.
+        workgroup: The workgroup.
         sort_crit (str, optional): The sorting criteria for the reaction list.
             Defaults to 'AZ' for alphabetical sorting.
 
@@ -683,7 +682,7 @@ def get_reaction_details(reaction):
 
 
 def get_from_names(
-    workgroup: "services.workgroup.WorkGroupRef", workbook_name: str, reaction_id: str
+    workgroup: models.WorkGroup, workbook_name: str, reaction_id: str
 ) -> Union[models.Reaction, None]:
     """
     Gets a reaction from its workgroup and the names the reaction page sends, if
@@ -693,7 +692,7 @@ def get_from_names(
     return their own 404.
 
     Args:
-        workgroup: The workgroup, or its name.
+        workgroup: The workgroup.
         workbook_name: The workbook name.
         reaction_id: The reaction code, in format WB1-001.
 

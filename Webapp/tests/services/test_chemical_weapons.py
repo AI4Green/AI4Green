@@ -17,7 +17,7 @@ def test_check_reaction_for_controlled_substances(app: Flask, client: FlaskClien
     with app.app_context():
         with client:
             workbook = services.workbook.get_workbook_from_group_book_name_combination(
-                "Test-Workgroup", "Test-Workbook"
+                services.workgroup.from_name("Test-Workgroup"), "Test-Workbook"
             )
             login(client)
             reaction = services.reaction.get_from_name_and_workbook_id(
@@ -70,7 +70,7 @@ def create_controlled_substance_reaction(app: Flask) -> Tuple[str, str]:
     """
     with app.app_context():
         workbook = services.workbook.get_workbook_from_group_book_name_combination(
-            "Test-Workgroup", "Test-Workbook"
+            services.workgroup.from_name("Test-Workgroup"), "Test-Workbook"
         )
         reaction = models.Reaction.create(
             creator=1,

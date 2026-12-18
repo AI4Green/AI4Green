@@ -1,7 +1,6 @@
 """
 The reaction pages send the workgroup's id (AB#258666). The endpoints they call
-find the workgroup from workgroup_id, and still accept its name until every
-caller sends ids.
+find the workgroup from workgroup_id, and no longer by its name (AB#258669).
 """
 
 from typing import Dict
@@ -40,9 +39,14 @@ def test_from_request(app: Flask):
         assert from_request(
             {"workgroup_id": workgroup.id, "workgroup": "Something Else"}
         ) == (workgroup)
-        # names are still accepted
-        assert from_request({"workgroup": "Test-Workgroup"}) == workgroup
-        for data in ({"workgroup_id": "abc"}, {"workgroup_id": 999999}, {}, None):
+        # names are not accepted
+        for data in (
+            {"workgroup": "Test-Workgroup"},
+            {"workgroup_id": "abc"},
+            {"workgroup_id": 999999},
+            {},
+            None,
+        ):
             assert from_request(data) is None
 
 

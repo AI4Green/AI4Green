@@ -546,7 +546,7 @@ def change_name(workgroup_id: int, new_name: str):
     """
     wg_object = services.workgroup.get_or_404(workgroup_id)
     workgroup = wg_object.name
-    verify_name = services.workgroup.verify_wg_name(workgroup, new_name)
+    verify_name = services.workgroup.verify_wg_name(wg_object, new_name)
 
     if verify_name == new_name:
         wg_object.name = new_name
